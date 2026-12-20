@@ -2,62 +2,125 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IPTV</title>
-<script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<title>IPTVSHKA</title>
 <style>
-body{margin:0;font-family:sans-serif;background:#111;color:#eee}
-video{width:100%;background:#000;max-height:40vh}
-#st{padding:8px;font-size:14px;color:#9cf}
-textarea,input{width:96%;margin:4px 2%;padding:8px;box-sizing:border-box}
-button{margin:4px 2%;padding:8px 14px}
-#list div{padding:12px;border-bottom:1px solid #333}
+:root{--bg:#0b0f17;--card:#151b27;--line:#222b3b;--txt:#e8edf5;--dim:#8a96aa;--acc:#1e6fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:env(safe-area-inset-bottom)}
+#top{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:env(safe-area-inset-top)}
+video{display:block;width:100%;max-height:38vh;background:#000}
+#bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
+#st{flex:1;font-size:13px;color:var(--dim);word-break:break-word}
+#st.ok{color:#6ee7a0}#st.err{color:#ff8a8a}
+.ib{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:8px 11px;font-size:15px}
+.ib.on{background:var(--acc);border-color:var(--acc)}
+#tools{display:flex;gap:8px;padding:10px 12px}
+#q{flex:1;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font-size:15px;min-width:0}
+#cfg{display:none;padding:0 12px 10px}
+#cfg.open{display:block}
+#cfg textarea{width:100%;min-height:130px;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px;font-size:13px}
+#cfg small{color:var(--dim);display:block;margin:4px 0 8px}
+#go{background:var(--acc);border:0;color:#fff;border-radius:10px;padding:11px 16px;font-size:15px;width:100%}
+.ch{display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.ch:active{background:var(--card)}
+.ch.now{background:#14233f}
+.lg{width:44px;height:44px;border-radius:8px;background:var(--card);object-fit:contain;flex:none}
+.nm{flex:1;min-width:0}
+.nm b{display:block;font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm span{font-size:12px;color:var(--dim)}
+.fv{background:none;border:0;font-size:22px;color:var(--dim);padding:6px}
+.fv.on{color:#ffc83d}
+#more{padding:14px;text-align:center;color:var(--dim);font-size:13px}
 </style>
 </head>
 <body>
-<video id="v" controls autoplay playsinline></video>
-<div id="st">Додай плейлисти</div>
-<details>
-<summary style="padding:8px">Плейлисти</summary>
-<textarea id="urls" rows="6" placeholder="По одному посиланню в рядку"></textarea>
-<button id="save">Зберегти й завантажити</button>
-</details>
-<input id="q" placeholder="Пошук каналу">
+<div id="top">
+  <video id="v" controls autoplay playsinline></video>
+  <div id="bar">
+    <div id="st">Додай плейлисти</div>
+    <button class="ib" id="fs" title="На весь екран">⛶</button>
+  </div>
+</div>
+<div id="tools">
+  <input id="q" placeholder="Пошук каналу" autocomplete="off">
+  <button class="ib" id="fvb" title="Вибране">★</button>
+  <button class="ib" id="cfgb" title="Плейлисти">⚙</button>
+</div>
+<div id="cfg">
+  <textarea id="urls" placeholder="По одному посиланню в рядку. Порядок = пріоритет."></textarea>
+  <small>Перше посилання головне. Якщо канал не грає, автоматично береться той самий канал (за назвою) з наступного плейлиста.</small>
+  <button id="go">Зберегти й завантажити</button>
+</div>
 <div id="list"></div>
+
+<script src="hls.min.js"></script>
+<script>
+if(!window.Hls){document.write('<script src="https://cdn.jsdelivr.net/npm/hls.js@1"><\/script>')}
+</script>
 <script>
 const $ = id => document.getElementById(id);
 const norm = s => s.toLowerCase().replace(/\s+/g, ' ').trim();
+const LIMIT = 400;
 let channels = new Map();
+let favs = new Set(safeJSON(localStorage.getItem('favs')) || []);
+let onlyFav = false;
 let hls = null;
+let nowKey = null;
+
+function safeJSON(s){ try { return JSON.parse(s); } catch(e){ return null; } }
 
 function parse(text, idx) {
-  let name = null;
+  let meta = null;
   for (const line of text.split(/\r?\n/)) {
     const t = line.trim();
     if (t.startsWith('#EXTINF')) {
-      name = t.substring(t.lastIndexOf(',') + 1).trim();
-    } else if (t && !t.startsWith('#') && name) {
-      const k = norm(name);
-      if (!channels.has(k)) channels.set(k, {name: name, srcs: []});
-      channels.get(k).srcs.push({url: t, pl: idx});
-      name = null;
+      const name = t.substring(t.lastIndexOf(',') + 1).trim();
+      const logo = (t.match(/tvg-logo="([^"]*)"/i) || [])[1] || '';
+      const group = (t.match(/group-title="([^"]*)"/i) || [])[1] || '';
+      meta = {name, logo, group};
+    } else if (t && !t.startsWith('#') && meta && meta.name) {
+      const k = norm(meta.name);
+      if (!channels.has(k)) channels.set(k, {key: k, name: meta.name, logo: meta.logo, group: meta.group, srcs: []});
+      const c = channels.get(k);
+      if (!c.logo && meta.logo) c.logo = meta.logo;
+      c.srcs.push({url: t, pl: idx});
+      meta = null;
     }
   }
+}
+
+function setSt(msg, cls) {
+  const s = $('st');
+  s.textContent = msg;
+  s.className = cls || '';
+}
+
+async function fetchText(url) {
+  const ctl = new AbortController();
+  const tm = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(url, {signal: ctl.signal});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.text();
+  } finally { clearTimeout(tm); }
 }
 
 async function load() {
   channels = new Map();
   const urls = $('urls').value.split('\n').map(s => s.trim()).filter(Boolean);
   localStorage.setItem('urls', urls.join('\n'));
-  $('st').textContent = 'Завантаження...';
+  if (!urls.length) { setSt('Додай хоча б один плейлист', 'err'); render(); return; }
+  setSt('Завантаження...');
+  const bad = [];
   for (let i = 0; i < urls.length; i++) {
-    try {
-      const r = await fetch(urls[i]);
-      parse(await r.text(), i);
-    } catch (e) {
-      $('st').textContent = 'Плейлист ' + (i + 1) + ' недоступний';
-    }
+    try { parse(await fetchText(urls[i]), i); }
+    catch (e) { bad.push(i + 1); }
   }
+  if (bad.length) setSt('Недоступні плейлисти: ' + bad.join(', ') + '. Каналів: ' + channels.size, 'err');
+  else setSt('Готово. Каналів: ' + channels.size, 'ok');
+  if (channels.size) $('cfg').classList.remove('open');
   render();
 }
 
@@ -65,51 +128,116 @@ function render() {
   const q = norm($('q').value);
   const box = $('list');
   box.innerHTML = '';
+  let shown = 0, total = 0;
   for (const c of channels.values()) {
-    if (q && !norm(c.name).includes(q)) continue;
+    if (onlyFav && !favs.has(c.key)) continue;
+    if (q && !c.key.includes(q)) continue;
+    total++;
+    if (shown >= LIMIT) continue;
+    shown++;
     const d = document.createElement('div');
-    d.textContent = c.name;
+    d.className = 'ch' + (c.key === nowKey ? ' now' : '');
+    const img = document.createElement('img');
+    img.className = 'lg';
+    img.loading = 'lazy';
+    img.alt = '';
+    if (c.logo) img.src = c.logo;
+    img.onerror = () => { img.removeAttribute('src'); };
+    const nm = document.createElement('div');
+    nm.className = 'nm';
+    const b = document.createElement('b');
+    b.textContent = c.name;
+    const sp = document.createElement('span');
+    sp.textContent = (c.group ? c.group + ' · ' : '') + 'джерел: ' + c.srcs.length;
+    nm.append(b, sp);
+    const fv = document.createElement('button');
+    fv.className = 'fv' + (favs.has(c.key) ? ' on' : '');
+    fv.textContent = '★';
+    fv.onclick = e => {
+      e.stopPropagation();
+      if (favs.has(c.key)) favs.delete(c.key); else favs.add(c.key);
+      localStorage.setItem('favs', JSON.stringify([...favs]));
+      render();
+    };
+    d.append(img, nm, fv);
     d.onclick = () => play(c, 0);
     box.appendChild(d);
   }
+  if (total > shown) {
+    const m = document.createElement('div');
+    m.id = 'more';
+    m.textContent = 'Показано ' + shown + ' з ' + total + '. Уточни пошук.';
+    box.appendChild(m);
+  }
+  if (!total && channels.size) {
+    const m = document.createElement('div');
+    m.id = 'more';
+    m.textContent = 'Нічого не знайдено';
+    box.appendChild(m);
+  }
 }
 
-function play(c, i) {
-  if (i >= c.srcs.length) {
-    $('st').textContent = 'Жоден плейлист не працює для: ' + c.name;
+function attemptsFor(c) {
+  const a = [];
+  for (const s of c.srcs) {
+    a.push({s, m: 'native'});
+    if (/\.m3u8/i.test(s.url) && window.Hls && Hls.isSupported()) a.push({s, m: 'hls'});
+  }
+  return a;
+}
+
+function play(c, i, list, errs) {
+  if (i === 0) { nowKey = c.key; render(); list = attemptsFor(c); errs = []; }
+  if (i >= list.length) {
+    setSt('Не грає: ' + c.name + ' [' + errs.slice(-3).join('; ') + ']', 'err');
     return;
   }
-  const s = c.srcs[i];
-  $('st').textContent = c.name + ' (плейлист ' + (s.pl + 1) + ')';
+  const {s, m} = list[i];
+  setSt(c.name + ' · плейлист ' + (s.pl + 1) + ' · ' + m);
   const v = $('v');
   if (hls) { hls.destroy(); hls = null; }
-  let done = false;
-  let timer = null;
-  const fail = () => {
+  v.removeAttribute('src');
+  v.load();
+  let done = false, timer = null;
+  const fail = why => {
     if (done) return;
     done = true;
     clearTimeout(timer);
-    play(c, i + 1);
+    errs.push('п' + (s.pl + 1) + ' ' + m + ' ' + why);
+    play(c, i + 1, list, errs);
   };
-  v.onerror = fail;
-  v.onplaying = () => { done = true; clearTimeout(timer); };
-  timer = setTimeout(() => { if (v.readyState < 2) fail(); }, 10000);
-  if (/\.m3u8/i.test(s.url) && window.Hls && Hls.isSupported()) {
+  v.onerror = () => fail('err' + (v.error ? v.error.code : '?'));
+  v.onplaying = () => { done = true; clearTimeout(timer); setSt(c.name + ' · плейлист ' + (s.pl + 1), 'ok'); };
+  timer = setTimeout(() => fail('timeout'), 9000);
+  if (m === 'hls') {
     hls = new Hls();
-    hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(); });
+    hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(d.details); });
     hls.loadSource(s.url);
     hls.attachMedia(v);
-    v.play().catch(() => {});
   } else {
     v.src = s.url;
-    v.play().catch(() => {});
   }
+  v.play().catch(() => {});
 }
 
-$('save').onclick = load;
+$('go').onclick = load;
 $('q').oninput = render;
+$('cfgb').onclick = () => $('cfg').classList.toggle('open');
+$('fvb').onclick = () => { onlyFav = !onlyFav; $('fvb').classList.toggle('on', onlyFav); render(); };
+$('fs').onclick = async () => {
+  const v = $('v');
+  try {
+    if (v.requestFullscreen) await v.requestFullscreen();
+    else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+    if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+  } catch (e) {}
+};
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+});
+
 $('urls').value = localStorage.getItem('urls') || '';
-if ($('urls').value) load();
+if ($('urls').value) load(); else $('cfg').classList.add('open');
 </script>
 </body>
 </html>
