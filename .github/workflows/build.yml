@@ -245,7 +245,13 @@ jobs:
 
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: |
+          for i in 1 2 3 4 5; do
+            ./gradlew assembleDebug && exit 0
+            echo "Build attempt $i failed, waiting before retry..."
+            sleep 60
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v4
         with:
