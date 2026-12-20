@@ -100,6 +100,8 @@ button{font-family:inherit}
 .ptx b{display:block;font-weight:500;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ptx span{display:block;font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pm{border:0;background:none;font-size:20px}
+.chk{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:14px;line-height:1.35}
+.chk input{margin-top:2px;width:20px;height:20px;accent-color:var(--acc);flex:none}
 #more{padding:14px;text-align:center;color:var(--dim);font-size:13px}
 
 /* fullscreen mode: video on whole screen, panel is a drawer */
@@ -181,6 +183,7 @@ button{font-family:inherit}
     <h3 data-i="sPlayer"></h3>
     <select id="player"></select>
     <small id="phint"></small>
+    <label class="chk"><input type="checkbox" id="autosw"><span data-i="autoSw"></span></label>
     <button class="btn sec2" id="prefresh" data-i="pRefresh"></button>
   </div>
 
@@ -236,6 +239,7 @@ const I18N = {
     mOpen:'Відкрити', mAdd:'Додати до поточних', mUp:'Вище', mDown:'Нижче', mRemove:'Прибрати з поточних', mEdit:'Змінити', mDelete:'Видалити',
     delQ:n=>`Видалити «${n}»?`, dName:'Назва', dUrl:'Посилання (URL)', cancel:'Скасувати', ok:'Зберегти', tooBig:'Не вдалося зберегти файл (завеликий)',
     mLock:'Блокування екрана', mSleep:'Таймер сну', mPip:'Картинка в картинці', mSettings:'Налаштування', off:'Вимкнути', min:'хв', sleepDone:'Таймер сну: відтворення зупинено', aFit:'Вписати', aCrop:'Обрізати по краях', aStretch:'Розтягнути', engTitle:'Рушій відтворення', tBack:'Назад', tAspect:'Формат кадру', tFavT:'Вибране',
+    mSrc:'Джерело (плейлист)', blk:'заблоковано', swBlk:(a,b)=>`Плейлист ${a} заблоковано, перехід на ${b}`, autoSw:'Автоматично переходити на наступний плейлист, якщо канал заблоковано (заставка STOP)',
     loading:'Завантаження...', done:n=>`Готово. Каналів: ${n}`, bad:(l,n)=>`Недоступні плейлисти: ${l}. Каналів: ${n}`,
     noPl:'Додай хоча б один плейлист', src:n=>`джерел: ${n}`, shown:(a,b)=>`Показано ${a} з ${b}. Уточни пошук.`,
     none:'Нічого не знайдено', pl:'плейлист', fail:'Не грає', opened:'Відкрито у', extFail:'Не вдалося відкрити плеєр, граю у вбудованому'
@@ -252,6 +256,7 @@ const I18N = {
     mOpen:'Open', mAdd:'Add to current', mUp:'Move up', mDown:'Move down', mRemove:'Remove from current', mEdit:'Edit', mDelete:'Delete',
     delQ:n=>`Delete "${n}"?`, dName:'Name', dUrl:'Link (URL)', cancel:'Cancel', ok:'Save', tooBig:'Could not save the file (too large)',
     mLock:'Screen lock', mSleep:'Sleep timer', mPip:'Picture-in-picture', mSettings:'Settings', off:'Off', min:'min', sleepDone:'Sleep timer: playback stopped', aFit:'Fit', aCrop:'Crop', aStretch:'Stretch', engTitle:'Playback engine', tBack:'Back', tAspect:'Aspect ratio', tFavT:'Favorite',
+    mSrc:'Source (playlist)', blk:'blocked', swBlk:(a,b)=>`Playlist ${a} blocked, switching to ${b}`, autoSw:'Automatically switch to the next playlist if a channel is blocked (STOP screen)',
     loading:'Loading...', done:n=>`Done. Channels: ${n}`, bad:(l,n)=>`Unavailable playlists: ${l}. Channels: ${n}`,
     noPl:'Add at least one playlist', src:n=>`sources: ${n}`, shown:(a,b)=>`Showing ${a} of ${b}. Refine your search.`,
     none:'Nothing found', pl:'playlist', fail:'Not playing', opened:'Opened in', extFail:'Could not open the player, using the built-in one'
@@ -268,6 +273,7 @@ const I18N = {
     mOpen:'Öffnen', mAdd:'Zu aktuellen hinzufügen', mUp:'Nach oben', mDown:'Nach unten', mRemove:'Aus aktuellen entfernen', mEdit:'Bearbeiten', mDelete:'Löschen',
     delQ:n=>`„${n}“ löschen?`, dName:'Name', dUrl:'Link (URL)', cancel:'Abbrechen', ok:'Speichern', tooBig:'Datei konnte nicht gespeichert werden (zu groß)',
     mLock:'Bildschirmsperre', mSleep:'Ausschalttimer', mPip:'Bild-im-Bild', mSettings:'Einstellungen', off:'Aus', min:'Min.', sleepDone:'Ausschalttimer: Wiedergabe gestoppt', aFit:'Einpassen', aCrop:'Zuschneiden', aStretch:'Strecken', engTitle:'Wiedergabe-Engine', tBack:'Zurück', tAspect:'Seitenverhältnis', tFavT:'Favorit',
+    mSrc:'Quelle (Playlist)', blk:'gesperrt', swBlk:(a,b)=>`Playlist ${a} gesperrt, Wechsel zu ${b}`, autoSw:'Automatisch zur nächsten Playlist wechseln, wenn ein Sender gesperrt ist (STOP-Bildschirm)',
     loading:'Wird geladen...', done:n=>`Fertig. Sender: ${n}`, bad:(l,n)=>`Nicht erreichbare Playlists: ${l}. Sender: ${n}`,
     noPl:'Füge mindestens eine Playlist hinzu', src:n=>`Quellen: ${n}`, shown:(a,b)=>`${a} von ${b} angezeigt. Suche verfeinern.`,
     none:'Nichts gefunden', pl:'Playlist', fail:'Läuft nicht', opened:'Geöffnet in', extFail:'Player konnte nicht geöffnet werden, integrierter Player wird verwendet'
@@ -284,6 +290,7 @@ const I18N = {
     mOpen:'Ouvrir', mAdd:'Ajouter aux actuelles', mUp:'Monter', mDown:'Descendre', mRemove:'Retirer des actuelles', mEdit:'Modifier', mDelete:'Supprimer',
     delQ:n=>`Supprimer « ${n} » ?`, dName:'Nom', dUrl:'Lien (URL)', cancel:'Annuler', ok:'Enregistrer', tooBig:'Impossible d’enregistrer le fichier (trop volumineux)',
     mLock:'Verrouillage de l’écran', mSleep:'Minuterie de veille', mPip:'Image dans l’image', mSettings:'Paramètres', off:'Désactivé', min:'min', sleepDone:'Minuterie : lecture arrêtée', aFit:'Ajuster', aCrop:'Rogner', aStretch:'Étirer', engTitle:'Moteur de lecture', tBack:'Retour', tAspect:'Format de l’image', tFavT:'Favori',
+    mSrc:'Source (playlist)', blk:'bloqué', swBlk:(a,b)=>`Playlist ${a} bloquée, passage à ${b}`, autoSw:'Passer automatiquement à la playlist suivante si la chaîne est bloquée (écran STOP)',
     loading:'Chargement...', done:n=>`Terminé. Chaînes : ${n}`, bad:(l,n)=>`Playlists indisponibles : ${l}. Chaînes : ${n}`,
     noPl:'Ajoutez au moins une playlist', src:n=>`sources : ${n}`, shown:(a,b)=>`${a} sur ${b} affichées. Précisez la recherche.`,
     none:'Aucun résultat', pl:'playlist', fail:'Ne lit pas', opened:'Ouvert dans', extFail:'Impossible d’ouvrir le lecteur, lecture dans le lecteur intégré'
@@ -813,7 +820,9 @@ function step(d) {
 /* ---------- playback ---------- */
 function attemptsFor(c) {
   const a = [];
-  for (const s of c.srcs) {
+  const now = Date.now();
+  const srcs = [...c.srcs].sort((x, y) => ((blockedPl.get(x.pl) || 0) > now) - ((blockedPl.get(y.pl) || 0) > now));
+  for (const s of srcs) {
     const canHls = /\.m3u8/i.test(s.url) && window.Hls && Hls.isSupported();
     if (eng === 'hls' && canHls) a.push({s, m: 'hls'});
     else if (eng === 'native') a.push({s, m: 'native'});
@@ -835,8 +844,13 @@ async function openExternal(c) {
   }
 }
 
-async function play(c, i, list, errs) {
+let playTok = 0, chkT = null;
+let autoSw = localStorage.getItem('autosw') !== '0';
+const blockedPl = new Map();
+
+async function play(c, i, list, errs, first) {
   if (i === 0) {
+    playTok++;
     nowKey = c.key;
     markNow();
     updateNow(c);
@@ -845,8 +859,14 @@ async function play(c, i, list, errs) {
       if (await openExternal(c)) return;
     }
     list = attemptsFor(c);
+    if (first !== undefined && first !== null) {
+      const sel = c.srcs[first];
+      list = [...list.filter(a => a.s === sel), ...list.filter(a => a.s !== sel)];
+    }
     errs = [];
   }
+  const tok = playTok;
+  clearTimeout(chkT);
   if (i >= list.length) {
     setSt(() => t('fail') + ': ' + c.name + ' [' + errs.slice(-3).join('; ') + ']', 'err');
     return;
@@ -859,18 +879,39 @@ async function play(c, i, list, errs) {
   v.load();
   let done = false, timer = null;
   const fail = why => {
-    if (done) return;
+    if (done || tok !== playTok) return;
     done = true;
     clearTimeout(timer);
+    clearTimeout(chkT);
     errs.push('п' + (s.pl + 1) + ' ' + m + ' ' + why);
     play(c, i + 1, list, errs);
   };
+  const blocked = why => {
+    if (tok !== playTok) return;
+    clearTimeout(chkT);
+    if (why === 'short') blockedPl.set(s.pl, Date.now() + 5 * 60000);
+    errs.push('п' + (s.pl + 1) + ' ' + t('blk'));
+    let k = i + 1;
+    while (k < list.length && list[k].s === s) k++;
+    if (k < list.length) {
+      const nx = list[k].s.pl + 1;
+      setSt(() => t('swBlk', s.pl + 1, nx), 'err');
+    }
+    play(c, k, list, errs);
+  };
   v.onerror = () => fail('err' + (v.error ? v.error.code : '?'));
+  v.onended = () => { if (autoSw && done) blocked('ended'); };
   v.onplaying = () => {
     done = true;
     clearTimeout(timer);
     setSt(() => c.name + ' · ' + t('pl') + ' ' + (s.pl + 1), 'ok');
     showUi();
+    clearTimeout(chkT);
+    chkT = setTimeout(() => {
+      if (!autoSw || tok !== playTok) return;
+      const d = v.duration;
+      if (isFinite(d) && d > 0 && d < 180) blocked('short');
+    }, 2500);
   };
   timer = setTimeout(() => fail('timeout'), 9000);
   if (m === 'hls') {
@@ -1135,8 +1176,18 @@ async function enterPip() {
   }
 }
 
+function srcMenu() {
+  const c = channels.get(nowKey);
+  if (!c) return;
+  const act = activePls();
+  openSheet(c.srcs.map((s, idx) => [
+    (blockedPl.get(s.pl) > Date.now() ? '⛔ ' : '') + t('pl') + ' ' + (s.pl + 1) + (act[s.pl] ? ' · ' + act[s.pl].name : ''),
+    () => play(c, 0, null, null, idx)
+  ]));
+}
+
 function moreMenu() {
-  const items = [[t('mLock'), () => setLock(true)], [t('mSleep'), sleepMenu]];
+  const items = [[t('mSrc'), srcMenu], [t('mLock'), () => setLock(true)], [t('mSleep'), sleepMenu]];
   if (ExtPlayer || document.pictureInPictureEnabled) items.push([t('mPip'), enterPip]);
   items.push([t('mSettings'), openSettings]);
   openSheet(items);
@@ -1160,6 +1211,8 @@ $('back').onclick = () => {
 applyLang();
 updateFs();
 $('eng').textContent = engName[eng];
+$('autosw').checked = autoSw;
+$('autosw').onchange = e => { autoSw = e.target.checked; localStorage.setItem('autosw', autoSw ? '1' : '0'); };
 tickTl();
 $('bri').parentElement.style.display = ExtPlayer ? '' : 'none';
 syncAdj();
