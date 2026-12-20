@@ -79,6 +79,10 @@ jobs:
           import com.getcapacitor.PluginCall;
           import com.getcapacitor.PluginMethod;
           import com.getcapacitor.annotation.CapacitorPlugin;
+          import android.content.Context;
+          import android.media.AudioManager;
+          import android.provider.Settings;
+          import android.view.WindowManager;
           import java.util.HashSet;
           import java.util.List;
 
@@ -135,6 +139,62 @@ jobs:
               } catch (Exception e) {
                 call.reject(e.getMessage());
               }
+            }
+
+            @PluginMethod
+            public void getVolume(PluginCall call) {
+              AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+              int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+              int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+              JSObject r = new JSObject();
+              r.put("value", max == 0 ? 0.0 : (double) cur / max);
+              call.resolve(r);
+            }
+
+            @PluginMethod
+            public void setVolume(PluginCall call) {
+              Double val = call.getDouble("value");
+              if (val == null) {
+                call.reject("no value");
+                return;
+              }
+              AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+              int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+              int idx = (int) Math.round(Math.max(0.0, Math.min(1.0, val)) * max);
+              am.setStreamVolume(AudioManager.STREAM_MUSIC, idx, 0);
+              call.resolve();
+            }
+
+            @PluginMethod
+            public void getBrightness(PluginCall call) {
+              float b = getActivity().getWindow().getAttributes().screenBrightness;
+              if (b < 0) {
+                try {
+                  int s = Settings.System.getInt(getContext().getContentResolver(), Settings.System.SCREEN_BRIGHTNESS);
+                  b = s / 255f;
+                } catch (Exception e) {
+                  b = 0.5f;
+                }
+              }
+              JSObject r = new JSObject();
+              r.put("value", (double) b);
+              call.resolve(r);
+            }
+
+            @PluginMethod
+            public void setBrightness(PluginCall call) {
+              Double val = call.getDouble("value");
+              if (val == null) {
+                call.reject("no value");
+                return;
+              }
+              final float f = (float) Math.max(0.02, Math.min(1.0, val));
+              getActivity().runOnUiThread(() -> {
+                WindowManager.LayoutParams lp = getActivity().getWindow().getAttributes();
+                lp.screenBrightness = f;
+                getActivity().getWindow().setAttributes(lp);
+              });
+              call.resolve();
             }
           }
           EOF
