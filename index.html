@@ -46,6 +46,7 @@ button{font-family:inherit}
 .nm span{font-size:12px;color:var(--dim)}
 .fv{background:none;border:0;font-size:22px;color:var(--dim);padding:6px}
 .fv.on{color:#ffc83d}
+#list .gh{position:sticky;top:0;z-index:1;background:#0f1522;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.06em;padding:8px 12px;border-bottom:1px solid var(--line)}
 #more{padding:14px;text-align:center;color:var(--dim);font-size:13px}
 
 /* fullscreen mode: video on whole screen, panel is a drawer */
@@ -199,6 +200,7 @@ const t = (k, ...a) => {
 function safeJSON(s){ try { return JSON.parse(s); } catch(e){ return null; } }
 let channels = new Map();
 let visible = [];
+let gOrder = new Map();
 let favs = new Set(safeJSON(localStorage.getItem('favs')) || []);
 let cat = localStorage.getItem('cat') || 'all';
 let hls = null;
@@ -285,13 +287,14 @@ async function refreshApps() {
 
 /* ---------- playlists ---------- */
 function parse(text, idx) {
-  let meta = null;
+  let meta = null, grp = '';
   for (const line of text.split(/\r?\n/)) {
     const tt = line.trim();
+    if (tt.startsWith('#EXTGRP:')) { grp = tt.slice(8).trim(); continue; }
     if (tt.startsWith('#EXTINF')) {
       const name = tt.substring(tt.lastIndexOf(',') + 1).trim();
       const logo = (tt.match(/tvg-logo="([^"]*)"/i) || [])[1] || '';
-      const group = (tt.match(/group-title="([^"]*)"/i) || [])[1] || '';
+      const group = ((tt.match(/group-title\s*=\s*["']([^"']*)["']/i) || [])[1] || grp).trim();
       meta = {name, logo, group};
     } else if (tt && !tt.startsWith('#') && meta && meta.name) {
       const k = norm(meta.name);
@@ -301,6 +304,7 @@ function parse(text, idx) {
       if (!c.group && meta.group) c.group = meta.group;
       c.srcs.push({url: tt, pl: idx});
       meta = null;
+      grp = '';
     }
   }
 }
@@ -340,7 +344,8 @@ const groupOf = c => c.group || t('other');
 function renderCats() {
   const box = $('cats');
   box.innerHTML = '';
-  const groups = [...new Set([...channels.values()].map(groupOf))].sort((a, b) => a.localeCompare(b));
+  const groups = [...new Set([...channels.values()].map(groupOf))];
+  gOrder = new Map(groups.map((g, i) => [g, i]));
   const items = [['all', t('all')], ['favs', '★ ' + t('favs')], ...groups.map(g => ['g:' + g, g])];
   if (!items.some(i => i[0] === cat)) cat = 'all';
   for (const [key, label] of items) {
@@ -368,52 +373,84 @@ function matches(c, q) {
   return true;
 }
 
+let rows = [], rendered = 0;
+const CHUNK = 150;
+
+function makeCh(c) {
+  const d = document.createElement('div');
+  d.className = 'ch' + (c.key === nowKey ? ' now' : '');
+  d.dataset.k = c.key;
+  const img = document.createElement('img');
+  img.className = 'lg';
+  img.loading = 'lazy';
+  img.alt = '';
+  if (c.logo) img.src = c.logo;
+  img.onerror = () => { img.removeAttribute('src'); };
+  const nm = document.createElement('div');
+  nm.className = 'nm';
+  const b = document.createElement('b');
+  b.textContent = c.name;
+  const sp = document.createElement('span');
+  sp.textContent = groupOf(c) + ' · ' + t('src', c.srcs.length);
+  nm.append(b, sp);
+  const fv = document.createElement('button');
+  fv.className = 'fv' + (favs.has(c.key) ? ' on' : '');
+  fv.textContent = '★';
+  fv.onclick = e => {
+    e.stopPropagation();
+    if (favs.has(c.key)) favs.delete(c.key); else favs.add(c.key);
+    localStorage.setItem('favs', JSON.stringify([...favs]));
+    fv.classList.toggle('on', favs.has(c.key));
+    if (cat === 'favs' && !favs.has(c.key)) {
+      visible = visible.filter(x => x !== c);
+      d.remove();
+    }
+  };
+  d.append(img, nm, fv);
+  d.onclick = () => {
+    if (app.classList.contains('pan')) closeOv('pan');
+    play(c, 0);
+  };
+  return d;
+}
+
+function renderChunk(minIdx) {
+  const box = $('list');
+  const end = Math.min(rows.length, Math.max(rendered + CHUNK, (minIdx || 0) + 1));
+  const frag = document.createDocumentFragment();
+  for (; rendered < end; rendered++) {
+    const r = rows[rendered];
+    if (r.h !== undefined) {
+      const h = document.createElement('div');
+      h.className = 'gh';
+      h.textContent = r.h + ' · ' + r.n;
+      frag.appendChild(h);
+    } else {
+      frag.appendChild(makeCh(r.c));
+    }
+  }
+  box.appendChild(frag);
+}
+
 function render() {
   const q = norm($('q').value);
   const box = $('list');
   box.innerHTML = '';
   visible = [];
   for (const c of channels.values()) if (matches(c, q)) visible.push(c);
-  for (const c of visible.slice(0, LIMIT)) {
-    const d = document.createElement('div');
-    d.className = 'ch' + (c.key === nowKey ? ' now' : '');
-    d.dataset.k = c.key;
-    const img = document.createElement('img');
-    img.className = 'lg';
-    img.loading = 'lazy';
-    img.alt = '';
-    if (c.logo) img.src = c.logo;
-    img.onerror = () => { img.removeAttribute('src'); };
-    const nm = document.createElement('div');
-    nm.className = 'nm';
-    const b = document.createElement('b');
-    b.textContent = c.name;
-    const sp = document.createElement('span');
-    sp.textContent = groupOf(c) + ' · ' + t('src', c.srcs.length);
-    nm.append(b, sp);
-    const fv = document.createElement('button');
-    fv.className = 'fv' + (favs.has(c.key) ? ' on' : '');
-    fv.textContent = '★';
-    fv.onclick = e => {
-      e.stopPropagation();
-      if (favs.has(c.key)) favs.delete(c.key); else favs.add(c.key);
-      localStorage.setItem('favs', JSON.stringify([...favs]));
-      fv.classList.toggle('on', favs.has(c.key));
-      if (cat === 'favs') { const top = box.scrollTop; render(); box.scrollTop = top; }
-    };
-    d.append(img, nm, fv);
-    d.onclick = () => {
-      if (app.classList.contains('pan')) closeOv('pan');
-      play(c, 0);
-    };
-    box.appendChild(d);
+  visible.sort((a, b) => (gOrder.has(groupOf(a)) ? gOrder.get(groupOf(a)) : 9999) - (gOrder.has(groupOf(b)) ? gOrder.get(groupOf(b)) : 9999));
+  const counts = new Map();
+  for (const c of visible) counts.set(groupOf(c), (counts.get(groupOf(c)) || 0) + 1);
+  rows = [];
+  const showHead = !cat.startsWith('g:');
+  let lastG = null;
+  for (const c of visible) {
+    const g = groupOf(c);
+    if (showHead && g !== lastG) { rows.push({h: g, n: counts.get(g)}); lastG = g; }
+    rows.push({c});
   }
-  if (visible.length > LIMIT) {
-    const m = document.createElement('div');
-    m.id = 'more';
-    m.textContent = t('shown', LIMIT, visible.length);
-    box.appendChild(m);
-  }
+  rendered = 0;
+  renderChunk();
   if (!visible.length && channels.size) {
     const m = document.createElement('div');
     m.id = 'more';
@@ -422,11 +459,20 @@ function render() {
   }
 }
 
+$('list').addEventListener('scroll', () => {
+  const b = $('list');
+  if (rendered < rows.length && b.scrollTop + b.clientHeight > b.scrollHeight - 800) renderChunk();
+}, {passive: true});
+
 function markNow() {
   document.querySelectorAll('#list .ch').forEach(d => d.classList.toggle('now', d.dataset.k === nowKey));
 }
 function scrollNow() {
-  const el = document.querySelector('#list .ch.now');
+  let el = document.querySelector('#list .ch.now');
+  if (!el) {
+    const idx = rows.findIndex(r => r.c && r.c.key === nowKey);
+    if (idx >= 0 && idx >= rendered) { renderChunk(idx + 20); el = document.querySelector('#list .ch.now'); }
+  }
   if (el) el.scrollIntoView({block: 'center'});
 }
 
