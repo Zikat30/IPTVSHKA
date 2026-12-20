@@ -16,7 +16,9 @@ button{font-family:inherit}
 
 /* player stage */
 #stage{position:relative;flex:none;width:100%;aspect-ratio:16/9;max-height:40vh;background:#000;overflow:hidden}
-#v{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.vid.off{opacity:0;pointer-events:none}
+#st:not(.err){display:none}
 #st{position:absolute;left:0;right:0;top:56px;padding:4px 14px;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;z-index:2;pointer-events:none;word-break:break-word;transition:opacity .2s}
 #st.ok{color:#9ff0b8}#st.err{color:#ffb4b4}
 #top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:8px 10px;background:linear-gradient(#000c,#0000);z-index:3;transition:opacity .2s}
@@ -134,7 +136,8 @@ button{font-family:inherit}
 <body>
 <div id="app">
   <div id="stage" class="ui">
-    <video id="v" autoplay playsinline></video>
+    <video id="v" class="vid" autoplay playsinline></video>
+    <video id="v2" class="vid off" autoplay playsinline muted></video>
     <div id="top">
       <button class="cb" id="back" data-it="tBack">←</button>
       <div id="ttl"></div>
@@ -190,6 +193,7 @@ button{font-family:inherit}
     <select id="player"></select>
     <small id="phint"></small>
     <label class="chk"><input type="checkbox" id="autosw"><span data-i="autoSw"></span></label>
+    <label class="chk"><input type="checkbox" id="seam"><span data-i="seamLbl"></span></label>
     <label class="lbl" data-i="rotLbl"></label>
     <select id="rot"></select>
     <small data-i="rotHint"></small>
@@ -232,7 +236,8 @@ if(!window.Hls){document.write('<script src="https://cdn.jsdelivr.net/npm/hls.js
 const $ = id => document.getElementById(id);
 const norm = s => s.toLowerCase().replace(/\s+/g, ' ').trim();
 const LIMIT = 400;
-const app = $('app'), stage = $('stage'), v = $('v');
+const app = $('app'), stage = $('stage'), vids = [$('v'), $('v2')];
+let v = vids[0];
 
 /* ---------- translations ---------- */
 const I18N = {
@@ -249,7 +254,7 @@ const I18N = {
     mOpen:'Відкрити', mAdd:'Додати до поточних', mUp:'Вище', mDown:'Нижче', mRemove:'Прибрати з поточних', mEdit:'Змінити', mDelete:'Видалити',
     delQ:n=>`Видалити «${n}»?`, dName:'Назва', dUrl:'Посилання (URL)', cancel:'Скасувати', ok:'Зберегти', tooBig:'Не вдалося зберегти файл (завеликий)',
     mLock:'Блокування екрана', mSleep:'Таймер сну', mPip:'Картинка в картинці', mSettings:'Налаштування', off:'Вимкнути', min:'хв', sleepDone:'Таймер сну: відтворення зупинено', aFit:'Вписати', aCrop:'Обрізати по краях', aStretch:'Розтягнути', engTitle:'Рушій відтворення', tBack:'Назад', tAspect:'Формат кадру', tFavT:'Вибране',
-    mSrc:'Джерело (плейлист)', swMan:n=>`Перехід на плейлист ${n}`, rotLbl:'Перемикати плейлист автоматично кожні', rotOff:'Вимкнено', rotHint:'Той самий канал відкривається з наступного плейлиста. Одночасно відкрите лише одне з’єднання, перерва під час перемикання 1-3 с.', diagStream:'Діагностика поточного каналу', swStall:(a,b)=>`Плейлист ${a} завис, перехід на ${b}`, waitSw:'Пауза перед перемиканням...', retryIn:n=>`повтор через ${n} с`, blk:'заблоковано', swBlk:(a,b)=>`Плейлист ${a} заблоковано, перехід на ${b}`, autoSw:'Автоматично переходити на наступний плейлист, якщо канал заблоковано (заставка STOP)',
+    mSrc:'Джерело (плейлист)', swMan:n=>`Перехід на плейлист ${n}`, rotLbl:'Перемикати плейлист автоматично кожні', rotOff:'Вимкнено', rotHint:'Той самий канал відкривається з наступного плейлиста. Одночасно відкрите лише одне з’єднання, перерва під час перемикання 1-3 с.', diagStream:'Діагностика поточного каналу', swStall:(a,b)=>`Плейлист ${a} завис, перехід на ${b}`, waitSw:'Пауза перед перемиканням...', seamLbl:'Безшовне перемикання між плейлистами: нова картинка вмикається, лише коли готова (на 1-2 с відкриваються два потоки з різних плейлистів)', retryIn:n=>`повтор через ${n} с`, blk:'заблоковано', swBlk:(a,b)=>`Плейлист ${a} заблоковано, перехід на ${b}`, autoSw:'Автоматично переходити на наступний плейлист, якщо канал заблоковано (заставка STOP)',
     loading:'Завантаження...', done:n=>`Готово. Каналів: ${n}`, bad:(l,n)=>`Недоступні плейлисти: ${l}. Каналів: ${n}`,
     noPl:'Додай хоча б один плейлист', src:n=>`джерел: ${n}`, shown:(a,b)=>`Показано ${a} з ${b}. Уточни пошук.`,
     none:'Нічого не знайдено', pl:'плейлист', fail:'Не грає', opened:'Відкрито у', extFail:'Не вдалося відкрити плеєр, граю у вбудованому'
@@ -266,7 +271,7 @@ const I18N = {
     mOpen:'Open', mAdd:'Add to current', mUp:'Move up', mDown:'Move down', mRemove:'Remove from current', mEdit:'Edit', mDelete:'Delete',
     delQ:n=>`Delete "${n}"?`, dName:'Name', dUrl:'Link (URL)', cancel:'Cancel', ok:'Save', tooBig:'Could not save the file (too large)',
     mLock:'Screen lock', mSleep:'Sleep timer', mPip:'Picture-in-picture', mSettings:'Settings', off:'Off', min:'min', sleepDone:'Sleep timer: playback stopped', aFit:'Fit', aCrop:'Crop', aStretch:'Stretch', engTitle:'Playback engine', tBack:'Back', tAspect:'Aspect ratio', tFavT:'Favorite',
-    mSrc:'Source (playlist)', swMan:n=>`Switching to playlist ${n}`, rotLbl:'Switch playlist automatically every', rotOff:'Off', rotHint:'The same channel opens from the next playlist. Only one connection is open at a time; the switch takes 1-3 s.', diagStream:'Diagnose current channel', swStall:(a,b)=>`Playlist ${a} froze, switching to ${b}`, waitSw:'Pausing before the switch...', retryIn:n=>`retry in ${n} s`, blk:'blocked', swBlk:(a,b)=>`Playlist ${a} blocked, switching to ${b}`, autoSw:'Automatically switch to the next playlist if a channel is blocked (STOP screen)',
+    mSrc:'Source (playlist)', swMan:n=>`Switching to playlist ${n}`, rotLbl:'Switch playlist automatically every', rotOff:'Off', rotHint:'The same channel opens from the next playlist. Only one connection is open at a time; the switch takes 1-3 s.', diagStream:'Diagnose current channel', swStall:(a,b)=>`Playlist ${a} froze, switching to ${b}`, waitSw:'Pausing before the switch...', seamLbl:'Seamless switching between playlists: the new picture appears only once it is ready (two streams from different playlists are open for 1-2 s)', retryIn:n=>`retry in ${n} s`, blk:'blocked', swBlk:(a,b)=>`Playlist ${a} blocked, switching to ${b}`, autoSw:'Automatically switch to the next playlist if a channel is blocked (STOP screen)',
     loading:'Loading...', done:n=>`Done. Channels: ${n}`, bad:(l,n)=>`Unavailable playlists: ${l}. Channels: ${n}`,
     noPl:'Add at least one playlist', src:n=>`sources: ${n}`, shown:(a,b)=>`Showing ${a} of ${b}. Refine your search.`,
     none:'Nothing found', pl:'playlist', fail:'Not playing', opened:'Opened in', extFail:'Could not open the player, using the built-in one'
@@ -283,7 +288,7 @@ const I18N = {
     mOpen:'Öffnen', mAdd:'Zu aktuellen hinzufügen', mUp:'Nach oben', mDown:'Nach unten', mRemove:'Aus aktuellen entfernen', mEdit:'Bearbeiten', mDelete:'Löschen',
     delQ:n=>`„${n}“ löschen?`, dName:'Name', dUrl:'Link (URL)', cancel:'Abbrechen', ok:'Speichern', tooBig:'Datei konnte nicht gespeichert werden (zu groß)',
     mLock:'Bildschirmsperre', mSleep:'Ausschalttimer', mPip:'Bild-im-Bild', mSettings:'Einstellungen', off:'Aus', min:'Min.', sleepDone:'Ausschalttimer: Wiedergabe gestoppt', aFit:'Einpassen', aCrop:'Zuschneiden', aStretch:'Strecken', engTitle:'Wiedergabe-Engine', tBack:'Zurück', tAspect:'Seitenverhältnis', tFavT:'Favorit',
-    mSrc:'Quelle (Playlist)', swMan:n=>`Wechsel zu Playlist ${n}`, rotLbl:'Playlist automatisch wechseln alle', rotOff:'Aus', rotHint:'Derselbe Sender wird aus der nächsten Playlist geöffnet. Es ist immer nur eine Verbindung offen; der Wechsel dauert 1-3 s.', diagStream:'Aktuellen Sender diagnostizieren', swStall:(a,b)=>`Playlist ${a} hängt, Wechsel zu ${b}`, waitSw:'Kurze Pause vor dem Wechsel...', retryIn:n=>`neuer Versuch in ${n} s`, blk:'gesperrt', swBlk:(a,b)=>`Playlist ${a} gesperrt, Wechsel zu ${b}`, autoSw:'Automatisch zur nächsten Playlist wechseln, wenn ein Sender gesperrt ist (STOP-Bildschirm)',
+    mSrc:'Quelle (Playlist)', swMan:n=>`Wechsel zu Playlist ${n}`, rotLbl:'Playlist automatisch wechseln alle', rotOff:'Aus', rotHint:'Derselbe Sender wird aus der nächsten Playlist geöffnet. Es ist immer nur eine Verbindung offen; der Wechsel dauert 1-3 s.', diagStream:'Aktuellen Sender diagnostizieren', swStall:(a,b)=>`Playlist ${a} hängt, Wechsel zu ${b}`, waitSw:'Kurze Pause vor dem Wechsel...', seamLbl:'Nahtloser Wechsel zwischen Playlists: das neue Bild erscheint erst, wenn es bereit ist (für 1-2 s sind zwei Streams aus verschiedenen Playlists offen)', retryIn:n=>`neuer Versuch in ${n} s`, blk:'gesperrt', swBlk:(a,b)=>`Playlist ${a} gesperrt, Wechsel zu ${b}`, autoSw:'Automatisch zur nächsten Playlist wechseln, wenn ein Sender gesperrt ist (STOP-Bildschirm)',
     loading:'Wird geladen...', done:n=>`Fertig. Sender: ${n}`, bad:(l,n)=>`Nicht erreichbare Playlists: ${l}. Sender: ${n}`,
     noPl:'Füge mindestens eine Playlist hinzu', src:n=>`Quellen: ${n}`, shown:(a,b)=>`${a} von ${b} angezeigt. Suche verfeinern.`,
     none:'Nichts gefunden', pl:'Playlist', fail:'Läuft nicht', opened:'Geöffnet in', extFail:'Player konnte nicht geöffnet werden, integrierter Player wird verwendet'
@@ -300,7 +305,7 @@ const I18N = {
     mOpen:'Ouvrir', mAdd:'Ajouter aux actuelles', mUp:'Monter', mDown:'Descendre', mRemove:'Retirer des actuelles', mEdit:'Modifier', mDelete:'Supprimer',
     delQ:n=>`Supprimer « ${n} » ?`, dName:'Nom', dUrl:'Lien (URL)', cancel:'Annuler', ok:'Enregistrer', tooBig:'Impossible d’enregistrer le fichier (trop volumineux)',
     mLock:'Verrouillage de l’écran', mSleep:'Minuterie de veille', mPip:'Image dans l’image', mSettings:'Paramètres', off:'Désactivé', min:'min', sleepDone:'Minuterie : lecture arrêtée', aFit:'Ajuster', aCrop:'Rogner', aStretch:'Étirer', engTitle:'Moteur de lecture', tBack:'Retour', tAspect:'Format de l’image', tFavT:'Favori',
-    mSrc:'Source (playlist)', swMan:n=>`Passage à la playlist ${n}`, rotLbl:'Changer de playlist automatiquement toutes les', rotOff:'Désactivé', rotHint:'La même chaîne s’ouvre depuis la playlist suivante. Une seule connexion est ouverte à la fois ; le changement prend 1 à 3 s.', diagStream:'Diagnostiquer la chaîne actuelle', swStall:(a,b)=>`Playlist ${a} figée, passage à ${b}`, waitSw:'Courte pause avant le changement...', retryIn:n=>`nouvel essai dans ${n} s`, blk:'bloqué', swBlk:(a,b)=>`Playlist ${a} bloquée, passage à ${b}`, autoSw:'Passer automatiquement à la playlist suivante si la chaîne est bloquée (écran STOP)',
+    mSrc:'Source (playlist)', swMan:n=>`Passage à la playlist ${n}`, rotLbl:'Changer de playlist automatiquement toutes les', rotOff:'Désactivé', rotHint:'La même chaîne s’ouvre depuis la playlist suivante. Une seule connexion est ouverte à la fois ; le changement prend 1 à 3 s.', diagStream:'Diagnostiquer la chaîne actuelle', swStall:(a,b)=>`Playlist ${a} figée, passage à ${b}`, waitSw:'Courte pause avant le changement...', seamLbl:'Changement fluide entre playlists : la nouvelle image n’apparaît que lorsqu’elle est prête (deux flux de playlists différentes sont ouverts 1 à 2 s)', retryIn:n=>`nouvel essai dans ${n} s`, blk:'bloqué', swBlk:(a,b)=>`Playlist ${a} bloquée, passage à ${b}`, autoSw:'Passer automatiquement à la playlist suivante si la chaîne est bloquée (écran STOP)',
     loading:'Chargement...', done:n=>`Terminé. Chaînes : ${n}`, bad:(l,n)=>`Playlists indisponibles : ${l}. Chaînes : ${n}`,
     noPl:'Ajoutez au moins une playlist', src:n=>`sources : ${n}`, shown:(a,b)=>`${a} sur ${b} affichées. Précisez la recherche.`,
     none:'Aucun résultat', pl:'playlist', fail:'Ne lit pas', opened:'Ouvert dans', extFail:'Impossible d’ouvrir le lecteur, lecture dans le lecteur intégré'
@@ -882,7 +887,7 @@ function startRot() {
     const idx = pickNext(c);
     if (idx < 0) return;
     setSt(() => t('swMan', c.srcs[idx].pl + 1));
-    play(c, 0, null, null, idx);
+    play(c, 0, null, null, idx, false, 'keep');
   }, rotMin * 60000);
 }
 function fillRot() {
@@ -922,22 +927,41 @@ function frameStats() {
 let autoSw = localStorage.getItem('autosw') !== '0';
 const blockedPl = new Map();
 
-let holdUntil = 0, wasPlaying = false, retryN = 0, retryT = null, stallT = null;
+let holdUntil = 0, wasPlaying = false, retryN = 0, retryT = null, stallT = null, swTok = 0, pending = null;
+let seamOn = localStorage.getItem('seam') !== '0';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const HOLD_MS = 3000, STALL_MS = 12000;
+const HOLD_MS = 600, STALL_MS = 12000;
 
-function closeStream() {
-  clearInterval(stallT);
-  if (wasPlaying) holdUntil = Date.now() + HOLD_MS;
-  wasPlaying = false;
-  if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
-  v.removeAttribute('src');
-  v.load();
+function setEngLabel(m, pl) {
+  $('eng').textContent = (eng === 'auto' ? 'AUTO · ' + m : engName[eng]) + ' · #' + (pl + 1);
 }
 
-async function play(c, i, list, errs, first, isRetry) {
+function wipe(el, h) {
+  if (h) { try { h.destroy(); } catch (e) {} }
+  el.onerror = el.onended = el.onloadedmetadata = el.onprogress = el.onplaying = null;
+  el.muted = true;
+  el.removeAttribute('src');
+  el.load();
+}
+function dropPending() {
+  if (pending) { wipe(pending.el, pending.h); pending = null; }
+}
+function closeStream() {
+  clearInterval(stallT);
+  clearInterval(detT);
+  dropPending();
+  if (wasPlaying) holdUntil = Date.now() + HOLD_MS;
+  wasPlaying = false;
+  wipe(v, hls);
+  hls = null;
+}
+
+async function play(c, i, list, errs, first, isRetry, mode) {
   if (i === 0) {
-    playTok++;
+    swTok++;
+    dropPending();
+    const keep = mode === 'keep' && wasPlaying;
+    if (!keep) playTok++;
     clearTimeout(retryT);
     if (!isRetry) retryN = 0;
     nowKey = c.key;
@@ -945,7 +969,7 @@ async function play(c, i, list, errs, first, isRetry) {
     updateNow(c);
     showUi();
     startRot();
-    if (ExtPlayer && playerPref !== 'internal') {
+    if (!keep && ExtPlayer && playerPref !== 'internal') {
       if (await openExternal(c)) return;
     }
     list = attemptsFor(c);
@@ -953,13 +977,20 @@ async function play(c, i, list, errs, first, isRetry) {
       const sel = c.srcs[first];
       list = [...list.filter(a => a.s === sel), ...list.filter(a => a.s !== sel)];
     }
+    list.keep = keep;
     errs = [];
   }
-  const tok = playTok;
+  const tok = playTok, stok = swTok;
+  if (tok !== playTok || stok !== swTok) return;
   clearTimeout(chkT);
-  clearInterval(detT);
-  clearInterval(stallT);
+  if (list.keep) {
+    while (i < list.length && list[i].s.pl === curPl) i++;
+  } else {
+    clearInterval(detT);
+    clearInterval(stallT);
+  }
   if (i >= list.length) {
+    if (list.keep) return;
     closeStream();
     const n = retryN++;
     if (n < 6) {
@@ -972,27 +1003,54 @@ async function play(c, i, list, errs, first, isRetry) {
     return;
   }
   const {s, m} = list[i];
-  curPl = s.pl;
-  $('eng').textContent = eng === 'auto' ? 'AUTO · ' + m : engName[eng];
-  const label = () => c.name + ' · ' + t('pl') + ' ' + (s.pl + 1) + ' · ' + m;
-  setSt(label);
-  closeStream();
-  const wait = holdUntil - Date.now();
-  if (wait > 0) {
-    setSt(() => c.name + ' · ' + t('waitSw'));
-    await sleep(wait);
-    if (tok !== playTok) return;
-    setSt(label);
-  }
+  const overlap = seamOn && wasPlaying && s.pl !== curPl;
+  const el = overlap ? (v === vids[0] ? vids[1] : vids[0]) : v;
+  let h = null;
   let started = false, over = false, startedAt = 0, timer = null, ext = false;
+  const abort = () => tok !== playTok || (!started && stok !== swTok);
+
+  if (!overlap) {
+    curPl = s.pl;
+    setEngLabel(m, s.pl);
+    setSt(() => c.name + ' · ' + t('pl') + ' ' + (s.pl + 1) + ' · ' + m);
+    closeStream();
+    const wait = holdUntil - Date.now();
+    if (wait > 0) {
+      await sleep(wait);
+      if (abort()) return;
+    }
+    el.muted = false;
+  } else {
+    wipe(el, null);
+    pending = {el, h: null};
+  }
+
+  const commit = () => {
+    if (!overlap) return;
+    const old = v, oldH = hls;
+    clearInterval(detT);
+    clearInterval(stallT);
+    el.classList.remove('off');
+    old.classList.add('off');
+    wipe(old, oldH);
+    v = el;
+    hls = h;
+    pending = null;
+    el.muted = false;
+    if (!ExtPlayer) { try { el.volume = vol; } catch (e) {} }
+    curPl = s.pl;
+    setEngLabel(m, s.pl);
+    $('pp').textContent = el.paused ? '▶' : '⏸';
+    tickTl();
+  };
 
   const advance = (why, ms) => {
-    if (tok !== playTok || over) return;
+    if (over || abort()) return;
     over = true;
     clearTimeout(timer);
     clearTimeout(chkT);
-    clearInterval(detT);
-    clearInterval(stallT);
+    if (started) { clearInterval(detT); clearInterval(stallT); }
+    if (!started && overlap) { wipe(el, h); pending = null; }
     if (ms) blockedPl.set(s.pl, Date.now() + ms);
     errs.push('п' + (s.pl + 1) + ' ' + m + ' ' + why);
     if (started) {
@@ -1006,7 +1064,7 @@ async function play(c, i, list, errs, first, isRetry) {
     }
     let k = i + 1;
     if (ms) while (k < list.length && list[k].s === s) k++;
-    if (ms && k < list.length) {
+    if (ms && !overlap && k < list.length) {
       const nx = list[k].s.pl + 1;
       setSt(() => t('swBlk', s.pl + 1, nx), 'err');
     }
@@ -1014,8 +1072,8 @@ async function play(c, i, list, errs, first, isRetry) {
   };
   const fail = why => advance(why, started ? 60000 : 0);
 
-  v.onerror = () => fail('err' + (v.error ? v.error.code : '?'));
-  v.onended = () => {
+  el.onerror = () => fail('err' + (el.error ? el.error.code : '?'));
+  el.onended = () => {
     if (!started) return;
     if (autoSw && Date.now() - startedAt < 180000) advance('ended', 5 * 60000);
     else advance('ended', 30000);
@@ -1026,22 +1084,23 @@ async function play(c, i, list, errs, first, isRetry) {
     clearTimeout(timer);
     timer = setTimeout(() => fail('timeout'), 15000);
   };
-  v.onloadedmetadata = alive;
-  v.onprogress = alive;
-  v.onplaying = () => {
-    if (over || started) return;
+  el.onloadedmetadata = alive;
+  el.onprogress = alive;
+  el.onplaying = () => {
+    if (over || started || abort()) return;
     started = true;
     startedAt = Date.now();
     wasPlaying = true;
     retryN = 0;
     clearTimeout(timer);
+    commit();
     setSt(() => c.name + ' · ' + t('pl') + ' ' + (s.pl + 1), 'ok');
     showUi();
 
     let hits = 0, nulls = 0;
     detT = setInterval(() => {
       if (tok !== playTok || over) { clearInterval(detT); return; }
-      if (!autoSw || v.paused || v.readyState < 2) return;
+      if (!autoSw || el.paused || el.readyState < 2) return;
       const st = frameStats();
       if (!st) { if (++nulls > 2) clearInterval(detT); return; }
       lastStats = st;
@@ -1049,25 +1108,26 @@ async function play(c, i, list, errs, first, isRetry) {
       if (hits >= 4) { clearInterval(detT); advance('stop', 5 * 60000); }
     }, 1000);
 
-    let lastT = v.currentTime, lastMove = Date.now();
+    let lastT = el.currentTime, lastMove = Date.now();
     stallT = setInterval(() => {
       if (tok !== playTok || over) { clearInterval(stallT); return; }
       const now = Date.now();
-      if (v.paused || v.seeking || document.hidden) { lastMove = now; lastT = v.currentTime; return; }
-      if (Math.abs(v.currentTime - lastT) > 0.1) { lastT = v.currentTime; lastMove = now; return; }
+      if (el.paused || el.seeking || document.hidden) { lastMove = now; lastT = el.currentTime; return; }
+      if (Math.abs(el.currentTime - lastT) > 0.1) { lastT = el.currentTime; lastMove = now; return; }
       if (now - lastMove > STALL_MS) advance('stall', 60000);
     }, 1000);
   };
   timer = setTimeout(() => fail('timeout'), 8000);
   if (m === 'hls') {
-    hls = new Hls();
-    hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(d.details); });
-    hls.loadSource(s.url);
-    hls.attachMedia(v);
+    h = new Hls();
+    if (overlap) pending.h = h; else hls = h;
+    h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(d.details); });
+    h.loadSource(s.url);
+    h.attachMedia(el);
   } else {
-    v.src = s.url;
+    el.src = s.url;
   }
-  v.play().catch(() => {});
+  el.play().catch(() => {});
 }
 
 /* ---------- player controls ---------- */
@@ -1156,8 +1216,10 @@ $('adjb').onclick = () => {
 $('vol').oninput = e => { setVol(e.target.value / 100, true); showUi(); };
 $('bri').oninput = e => { setBri(e.target.value / 100, true); showUi(); };
 
-v.addEventListener('play', () => { $('pp').textContent = '⏸'; });
-v.addEventListener('pause', () => { $('pp').textContent = '▶'; showUi(); });
+for (const el of vids) {
+  el.addEventListener('play', () => { if (el === v) $('pp').textContent = '⏸'; });
+  el.addEventListener('pause', () => { if (el === v) { $('pp').textContent = '▶'; showUi(); } });
+}
 $('pp').onclick = () => { if (v.paused) v.play().catch(() => {}); else v.pause(); };
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
@@ -1277,7 +1339,7 @@ function tickTl() {
     $('t1').textContent = '● LIVE';
   }
 }
-v.addEventListener('timeupdate', tickTl);
+for (const el of vids) el.addEventListener('timeupdate', () => { if (el === v) tickTl(); });
 $('seek').oninput = e => { v.currentTime = Number(e.target.value); showUi(); };
 
 function engMenu() {
@@ -1328,7 +1390,7 @@ function srcMenu() {
   const act = activePls();
   openSheet(c.srcs.map((s, idx) => [
     (blockedPl.get(s.pl) > Date.now() ? '⛔ ' : '') + t('pl') + ' ' + (s.pl + 1) + (act[s.pl] ? ' · ' + act[s.pl].name : ''),
-    () => play(c, 0, null, null, idx)
+    () => play(c, 0, null, null, idx, false, 'keep')
   ]));
 }
 
@@ -1338,7 +1400,7 @@ function nextSrc() {
   let idx = c.srcs.findIndex(x => x.pl > curPl);
   if (idx < 0) idx = 0;
   setSt(() => t('swMan', c.srcs[idx].pl + 1));
-  play(c, 0, null, null, idx);
+  play(c, 0, null, null, idx, false, 'keep');
 }
 $('nsrc').onclick = nextSrc;
 
@@ -1365,7 +1427,7 @@ $('more').onclick = moreMenu;
 
 $('asp').onclick = () => {
   aspI = (aspI + 1) % ASP.length;
-  v.style.objectFit = ASP[aspI][0];
+  vids.forEach(x => { x.style.objectFit = ASP[aspI][0]; });
   hud('▭ ' + t(ASP[aspI][1]));
   showUi();
 };
@@ -1381,6 +1443,8 @@ applyLang();
 updateFs();
 $('eng').textContent = engName[eng];
 $('rot').onchange = e => { rotMin = Number(e.target.value); localStorage.setItem('rot', String(rotMin)); startRot(); };
+$('seam').checked = seamOn;
+$('seam').onchange = e => { seamOn = e.target.checked; localStorage.setItem('seam', seamOn ? '1' : '0'); };
 $('autosw').checked = autoSw;
 $('autosw').onchange = e => { autoSw = e.target.checked; localStorage.setItem('autosw', autoSw ? '1' : '0'); };
 tickTl();
