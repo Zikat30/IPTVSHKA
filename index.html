@@ -161,6 +161,7 @@ let nowKey = null;
 let lastSt = {fn: () => t('hint0'), cls: ''};
 let apps = [];
 let playerPref = localStorage.getItem('player') || 'internal';
+const MX_PKGS = ['com.mxtech.videoplayer.pro', 'com.mxtech.videoplayer.ad'];
 
 const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 let ExtPlayer = null;
@@ -217,6 +218,10 @@ async function refreshApps() {
     const r = await ExtPlayer.list();
     apps = (r && r.apps) || [];
   } catch (e) { apps = []; }
+  if (localStorage.getItem('player') === null) {
+    const mx = MX_PKGS.find(p => apps.some(a => a.pkg === p));
+    if (mx) { playerPref = mx; localStorage.setItem('player', mx); }
+  }
   fillPlayers();
 }
 
