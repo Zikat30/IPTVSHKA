@@ -61,6 +61,28 @@ button{font-family:inherit}
 #stage:not(.ui) #adj{opacity:0;pointer-events:none}
 #diag{white-space:pre-wrap;word-break:break-all;font-size:11px;color:var(--dim);background:var(--card);border-radius:10px;padding:10px;margin:10px 0 0;max-height:300px;overflow:auto}
 #diag:empty{display:none}
+#sheet,#dlg{position:fixed;inset:0;z-index:50;background:#000a;display:flex;align-items:flex-end;justify-content:center}
+#dlg{align-items:center}
+#sheet[hidden],#dlg[hidden]{display:none}
+#sheetbox{width:100%;max-width:480px;background:var(--card);border-radius:16px 16px 0 0;padding:6px 0 calc(8px + env(safe-area-inset-bottom))}
+#sheetbox button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--txt);font-size:17px;padding:15px 20px}
+#sheetbox button:active{background:var(--line)}
+#dbox{width:min(92vw,420px);background:var(--card);border-radius:16px;padding:18px}
+#dbox label{display:block;font-size:12px;color:var(--dim);margin:10px 0 4px}
+#dbox input{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:11px;font-size:15px}
+#dbtn{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+#dbtn .btn{width:auto}
+.rowh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.rowh h3{margin:0}
+.ph{padding:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);font-weight:600}
+.pe{color:var(--dim);font-size:14px;padding:8px 0}
+.pr{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pr:active{background:var(--card)}
+.pic{font-size:22px;width:36px;text-align:center;flex:none}
+.ptx{flex:1;min-width:0}
+.ptx b{display:block;font-weight:500;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptx span{display:block;font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm{border:0;background:none;font-size:20px}
 #more{padding:14px;text-align:center;color:var(--dim);font-size:13px}
 
 /* fullscreen mode: video on whole screen, panel is a drawer */
@@ -120,8 +142,8 @@ button{font-family:inherit}
   <div id="sh"><b data-i="sTitle"></b><button class="ib" id="sclose" data-it="close">✕</button></div>
 
   <div class="sec">
-    <h3 data-i="sPl"></h3>
-    <textarea id="urls" data-ip="plPh"></textarea>
+    <div class="rowh"><h3 data-i="sPl"></h3><button class="ib" id="addb">＋</button></div>
+    <div id="pls"></div>
     <small data-i="plHint"></small>
     <button class="btn" id="go" data-i="save"></button>
   </div>
@@ -150,6 +172,16 @@ button{font-family:inherit}
   </div>
 </div>
 
+<input type="file" id="pfile" accept=".m3u,.m3u8,.txt,text/*,application/*" hidden>
+<div id="sheet" hidden><div id="sheetbox"></div></div>
+<div id="dlg" hidden>
+  <div id="dbox">
+    <label data-i="dName"></label><input id="dname" autocomplete="off">
+    <label data-i="dUrl"></label><input id="durl" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div id="dbtn"><button class="ib" id="dcancel" data-i="cancel"></button><button class="btn" id="dok" data-i="ok"></button></div>
+  </div>
+</div>
+
 <script src="hls.min.js"></script>
 <script>
 if(!window.Hls){document.write('<script src="https://cdn.jsdelivr.net/npm/hls.js@1"><\/script>')}
@@ -171,6 +203,9 @@ const I18N = {
     save:'Зберегти й завантажити', sPlayer:'Відеоплеєр', pInt:'Вбудований плеєр (з категоріями й списком)', pChooser:'Зовнішній: системний вибір',
     pHintApp:'Вбудований плеєр показує категорії та канали прямо в плеєрі й перемикає на резервні плейлисти. Зовнішні плеєри цього не вміють.',
     pHintWeb:'Вибір зовнішнього плеєра працює лише в Android-додатку.', pRefresh:'Оновити список додатків', sLang:'Мова', sDiag:'Діагностика', diagBtn:'Показати початок плейлиста',
+    plCur:'Поточні (за пріоритетом)', plRec:'Останні', plEmpty:'Немає поточних плейлистів. Натисни ＋', fileTag:'Файл', addUrl:'Додати URL', addFile:'Вибрати файл',
+    mOpen:'Відкрити', mAdd:'Додати до поточних', mUp:'Вище', mDown:'Нижче', mRemove:'Прибрати з поточних', mEdit:'Змінити', mDelete:'Видалити',
+    delQ:n=>`Видалити «${n}»?`, dName:'Назва', dUrl:'Посилання (URL)', cancel:'Скасувати', ok:'Зберегти', tooBig:'Не вдалося зберегти файл (завеликий)',
     loading:'Завантаження...', done:n=>`Готово. Каналів: ${n}`, bad:(l,n)=>`Недоступні плейлисти: ${l}. Каналів: ${n}`,
     noPl:'Додай хоча б один плейлист', src:n=>`джерел: ${n}`, shown:(a,b)=>`Показано ${a} з ${b}. Уточни пошук.`,
     none:'Нічого не знайдено', pl:'плейлист', fail:'Не грає', opened:'Відкрито у', extFail:'Не вдалося відкрити плеєр, граю у вбудованому'
@@ -183,6 +218,9 @@ const I18N = {
     save:'Save and load', sPlayer:'Video player', pInt:'Built-in player (with categories and list)', pChooser:'External: system chooser',
     pHintApp:'The built-in player shows categories and channels inside the player and falls back to other playlists. External players cannot do that.',
     pHintWeb:'Choosing an external player works only in the Android app.', pRefresh:'Refresh app list', sLang:'Language', sDiag:'Diagnostics', diagBtn:'Show start of the playlist',
+    plCur:'Current (by priority)', plRec:'Recent', plEmpty:'No current playlists. Tap ＋', fileTag:'File', addUrl:'Add URL', addFile:'Choose file',
+    mOpen:'Open', mAdd:'Add to current', mUp:'Move up', mDown:'Move down', mRemove:'Remove from current', mEdit:'Edit', mDelete:'Delete',
+    delQ:n=>`Delete "${n}"?`, dName:'Name', dUrl:'Link (URL)', cancel:'Cancel', ok:'Save', tooBig:'Could not save the file (too large)',
     loading:'Loading...', done:n=>`Done. Channels: ${n}`, bad:(l,n)=>`Unavailable playlists: ${l}. Channels: ${n}`,
     noPl:'Add at least one playlist', src:n=>`sources: ${n}`, shown:(a,b)=>`Showing ${a} of ${b}. Refine your search.`,
     none:'Nothing found', pl:'playlist', fail:'Not playing', opened:'Opened in', extFail:'Could not open the player, using the built-in one'
@@ -195,6 +233,9 @@ const I18N = {
     save:'Speichern und laden', sPlayer:'Videoplayer', pInt:'Integrierter Player (mit Kategorien und Liste)', pChooser:'Extern: Systemauswahl',
     pHintApp:'Der integrierte Player zeigt Kategorien und Sender im Player und wechselt auf andere Playlists. Externe Player können das nicht.',
     pHintWeb:'Die Wahl eines externen Players funktioniert nur in der Android-App.', pRefresh:'App-Liste aktualisieren', sLang:'Sprache', sDiag:'Diagnose', diagBtn:'Anfang der Playlist anzeigen',
+    plCur:'Aktuell (nach Priorität)', plRec:'Zuletzt', plEmpty:'Keine aktuellen Playlists. Tippe auf ＋', fileTag:'Datei', addUrl:'URL hinzufügen', addFile:'Datei wählen',
+    mOpen:'Öffnen', mAdd:'Zu aktuellen hinzufügen', mUp:'Nach oben', mDown:'Nach unten', mRemove:'Aus aktuellen entfernen', mEdit:'Bearbeiten', mDelete:'Löschen',
+    delQ:n=>`„${n}“ löschen?`, dName:'Name', dUrl:'Link (URL)', cancel:'Abbrechen', ok:'Speichern', tooBig:'Datei konnte nicht gespeichert werden (zu groß)',
     loading:'Wird geladen...', done:n=>`Fertig. Sender: ${n}`, bad:(l,n)=>`Nicht erreichbare Playlists: ${l}. Sender: ${n}`,
     noPl:'Füge mindestens eine Playlist hinzu', src:n=>`Quellen: ${n}`, shown:(a,b)=>`${a} von ${b} angezeigt. Suche verfeinern.`,
     none:'Nichts gefunden', pl:'Playlist', fail:'Läuft nicht', opened:'Geöffnet in', extFail:'Player konnte nicht geöffnet werden, integrierter Player wird verwendet'
@@ -207,6 +248,9 @@ const I18N = {
     save:'Enregistrer et charger', sPlayer:'Lecteur vidéo', pInt:'Lecteur intégré (avec catégories et liste)', pChooser:'Externe : choix du système',
     pHintApp:'Le lecteur intégré affiche les catégories et les chaînes dans le lecteur et bascule vers les autres playlists. Les lecteurs externes ne le font pas.',
     pHintWeb:'Le choix d’un lecteur externe ne fonctionne que dans l’application Android.', pRefresh:'Actualiser la liste des applications', sLang:'Langue', sDiag:'Diagnostic', diagBtn:'Afficher le début de la playlist',
+    plCur:'Actuelles (par priorité)', plRec:'Récentes', plEmpty:'Aucune playlist actuelle. Appuyez sur ＋', fileTag:'Fichier', addUrl:'Ajouter une URL', addFile:'Choisir un fichier',
+    mOpen:'Ouvrir', mAdd:'Ajouter aux actuelles', mUp:'Monter', mDown:'Descendre', mRemove:'Retirer des actuelles', mEdit:'Modifier', mDelete:'Supprimer',
+    delQ:n=>`Supprimer « ${n} » ?`, dName:'Nom', dUrl:'Lien (URL)', cancel:'Annuler', ok:'Enregistrer', tooBig:'Impossible d’enregistrer le fichier (trop volumineux)',
     loading:'Chargement...', done:n=>`Terminé. Chaînes : ${n}`, bad:(l,n)=>`Playlists indisponibles : ${l}. Chaînes : ${n}`,
     noPl:'Ajoutez au moins une playlist', src:n=>`sources : ${n}`, shown:(a,b)=>`${a} sur ${b} affichées. Précisez la recherche.`,
     none:'Aucun résultat', pl:'playlist', fail:'Ne lit pas', opened:'Ouvert dans', extFail:'Impossible d’ouvrir le lecteur, lecture dans le lecteur intégré'
@@ -254,7 +298,7 @@ const ovStack = [];
 let skipPop = 0;
 function pushOv(k) { history.pushState({k}, ''); ovStack.push(k); }
 function hideOv(k) {
-  if (k === 'set') $('set').hidden = true;
+  if (k === 'set') { $('set').hidden = true; $('sheet').hidden = true; $('dlg').hidden = true; }
   else if (k === 'pan') app.classList.remove('pan');
   else if (k === 'grp') {
     if (cat.startsWith('g:')) {
@@ -297,6 +341,7 @@ function applyLang() {
   $('st').textContent = lastSt.fn();
   renderCats();
   render();
+  renderPls();
 }
 
 /* ---------- external players (optional) ---------- */
@@ -367,24 +412,183 @@ async function fetchText(url) {
   } finally { clearTimeout(tm); }
 }
 
-async function load() {
+let loadT = null, loadTok = 0;
+
+async function load(opts) {
+  clearTimeout(loadT);
+  const tok = ++loadTok;
   channels = new Map();
-  const urls = $('urls').value.split('\n').map(s => s.trim()).filter(Boolean);
-  localStorage.setItem('urls', urls.join('\n'));
-  if (!urls.length) { setSt(() => t('noPl'), 'err'); renderCats(); render(); return; }
+  const act = activePls();
+  if (!act.length) { setSt(() => t('noPl'), 'err'); renderCats(); render(); return; }
   setSt(() => t('loading'));
   const bad = [];
-  for (let i = 0; i < urls.length; i++) {
-    try { parse(await fetchText(urls[i]), i); }
-    catch (e) { bad.push(i + 1); }
+  for (let i = 0; i < act.length; i++) {
+    const p = act[i];
+    try {
+      const text = p.type === 'file' ? (localStorage.getItem('plf_' + p.id) || '') : await fetchText(p.url);
+      if (tok !== loadTok) return;
+      if (!text) throw new Error('empty');
+      parse(text, i);
+    } catch (e) {
+      if (tok !== loadTok) return;
+      bad.push(p.name);
+    }
   }
   const n = channels.size;
   if (bad.length) setSt(() => t('bad', bad.join(', '), n), 'err');
   else setSt(() => t('done', n), 'ok');
-  if (n && !$('set').hidden) closeOv('set');
+  if (n && opts && opts.close && !$('set').hidden) closeOv('set');
   renderCats();
   render();
 }
+
+/* ---------- playlist manager ---------- */
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function autoName(u) { try { return new URL(u).hostname; } catch (e) { return u.slice(0, 30); } }
+function savePls() { try { localStorage.setItem('pls', JSON.stringify(pls)); } catch (e) {} }
+
+let pls = safeJSON(localStorage.getItem('pls'));
+if (!Array.isArray(pls)) {
+  pls = (localStorage.getItem('urls') || '').split('\n').map(s => s.trim()).filter(Boolean)
+    .map(u => ({id: uid(), type: 'url', name: autoName(u), url: u, active: true}));
+  savePls();
+}
+const activePls = () => pls.filter(p => p.active);
+
+function scheduleLoad() { clearTimeout(loadT); loadT = setTimeout(() => load(), 1200); }
+function changed() { savePls(); renderPls(); scheduleLoad(); }
+
+function move(p, d) {
+  const act = activePls();
+  const q = act[act.indexOf(p) + d];
+  if (!q) return;
+  const a = pls.indexOf(p), b = pls.indexOf(q);
+  pls[a] = q;
+  pls[b] = p;
+  changed();
+}
+
+function menuFor(p) {
+  const items = [];
+  items.push([t('mOpen'), () => {
+    pls.forEach(x => { x.active = (x === p); });
+    savePls();
+    renderPls();
+    load({close: true});
+  }]);
+  if (!p.active) {
+    items.push([t('mAdd'), () => { p.active = true; changed(); }]);
+  } else {
+    const act = activePls(), i = act.indexOf(p);
+    if (i > 0) items.push([t('mUp'), () => move(p, -1)]);
+    if (i < act.length - 1) items.push([t('mDown'), () => move(p, 1)]);
+    items.push([t('mRemove'), () => { p.active = false; changed(); }]);
+  }
+  items.push([t('mEdit'), () => editDlg(p)]);
+  items.push([t('mDelete'), () => {
+    if (confirm(t('delQ', p.name))) {
+      pls = pls.filter(x => x !== p);
+      try { localStorage.removeItem('plf_' + p.id); } catch (e) {}
+      changed();
+    }
+  }]);
+  return items;
+}
+
+function plRow(p, num) {
+  const d = document.createElement('div');
+  d.className = 'pr';
+  const ic = document.createElement('div');
+  ic.className = 'pic';
+  ic.textContent = p.type === 'file' ? '📄' : '🔗';
+  const tx = document.createElement('div');
+  tx.className = 'ptx';
+  const b = document.createElement('b');
+  b.textContent = (num ? num + '. ' : '') + p.name;
+  const s = document.createElement('span');
+  s.textContent = p.type === 'file' ? t('fileTag') : p.url;
+  tx.append(b, s);
+  const m = document.createElement('button');
+  m.className = 'ib pm';
+  m.textContent = '⋮';
+  d.append(ic, tx, m);
+  d.onclick = () => openSheet(menuFor(p));
+  return d;
+}
+
+function renderPls() {
+  const box = $('pls');
+  box.innerHTML = '';
+  const head = txt => { const h = document.createElement('div'); h.className = 'ph'; h.textContent = txt; return h; };
+  const act = activePls(), rec = pls.filter(p => !p.active);
+  box.appendChild(head(t('plCur')));
+  if (!act.length) {
+    const e = document.createElement('div');
+    e.className = 'pe';
+    e.textContent = t('plEmpty');
+    box.appendChild(e);
+  }
+  act.forEach((p, i) => box.appendChild(plRow(p, i + 1)));
+  if (rec.length) {
+    box.appendChild(head(t('plRec')));
+    rec.forEach(p => box.appendChild(plRow(p)));
+  }
+}
+
+function openSheet(items) {
+  const box = $('sheetbox');
+  box.innerHTML = '';
+  for (const [label, fn] of items) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.onclick = () => { $('sheet').hidden = true; fn(); };
+    box.appendChild(b);
+  }
+  $('sheet').hidden = false;
+}
+
+function editDlg(p) {
+  $('dname').value = p ? p.name : '';
+  $('durl').value = p && p.type === 'url' ? p.url : '';
+  $('durl').disabled = !!(p && p.type === 'file');
+  $('dlg').dataset.id = p ? p.id : '';
+  $('dlg').hidden = false;
+}
+
+$('sheet').onclick = e => { if (e.target.id === 'sheet') $('sheet').hidden = true; };
+$('dlg').onclick = e => { if (e.target.id === 'dlg') $('dlg').hidden = true; };
+$('dcancel').onclick = () => { $('dlg').hidden = true; };
+$('dok').onclick = () => {
+  const id = $('dlg').dataset.id;
+  const url = $('durl').value.trim();
+  const name = $('dname').value.trim();
+  const p = id ? pls.find(x => x.id === id) : null;
+  if (p) {
+    if (p.type === 'url') { if (!url) return; p.url = url; }
+    p.name = name || (p.type === 'url' ? autoName(p.url) : p.name);
+  } else {
+    if (!url) return;
+    pls.push({id: uid(), type: 'url', name: name || autoName(url), url, active: true});
+  }
+  $('dlg').hidden = true;
+  changed();
+};
+$('addb').onclick = () => openSheet([
+  [t('addUrl'), () => editDlg(null)],
+  [t('addFile'), () => $('pfile').click()]
+]);
+$('pfile').onchange = async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const text = await f.text();
+    const id = uid();
+    localStorage.setItem('plf_' + id, text);
+    pls.push({id, type: 'file', name: f.name, url: '', active: true});
+    changed();
+  } catch (err) { alert(t('tooBig')); }
+};
 
 /* ---------- categories ---------- */
 const groupOf = c => c.group || t('other');
@@ -775,14 +979,14 @@ function openSettings() {
 }
 $('cfgb').onclick = openSettings;
 $('sclose').onclick = () => closeOv('set');
-$('go').onclick = load;
+$('go').onclick = () => load({close: true});
 $('diagb').onclick = async () => {
-  const u = $('urls').value.split('\n').map(s => s.trim()).filter(Boolean)[0];
+  const p = activePls()[0];
   const d = $('diag');
-  if (!u) return;
+  if (!p) return;
   d.textContent = '...';
   try {
-    const tx = await fetchText(u);
+    const tx = p.type === 'file' ? (localStorage.getItem('plf_' + p.id) || '') : await fetchText(p.url);
     d.textContent = tx.split(/\r?\n/).slice(0, 30).map(l => l.slice(0, 220)).join('\n');
   } catch (e) { d.textContent = String(e); }
 };
@@ -803,9 +1007,8 @@ applyLang();
 updateFs();
 $('bri').parentElement.style.display = ExtPlayer ? '' : 'none';
 syncAdj();
-$('urls').value = localStorage.getItem('urls') || '';
 if (ExtPlayer) refreshApps();
-if ($('urls').value) load(); else openSettings();
+if (activePls().length) load(); else openSettings();
 </script>
 </body>
 </html>
