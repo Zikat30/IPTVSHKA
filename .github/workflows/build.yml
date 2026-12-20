@@ -24,7 +24,17 @@ jobs:
       - name: Prepare web files
         run: |
           mkdir www
-          cp index.html www/index.html
+          SRC=$(find . -type f -iname 'index.html' -not -path './node_modules/*' -not -path './www/*' | head -1)
+          if [ -z "$SRC" ]; then
+            SRC=$(find . -type f -iname '*.html' -not -path './node_modules/*' -not -path './www/*' | head -1)
+          fi
+          if [ -z "$SRC" ]; then
+            echo "HTML file not found in repository. Files:"
+            find . -type f -not -path './.git/*'
+            exit 1
+          fi
+          echo "Using $SRC"
+          cp "$SRC" www/index.html
           curl -fsSL https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js -o www/hls.min.js
 
       - name: Install Capacitor
