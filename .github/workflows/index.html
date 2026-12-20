@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IPTV</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+<style>
+body{margin:0;font-family:sans-serif;background:#111;color:#eee}
+video{width:100%;background:#000;max-height:40vh}
+#st{padding:8px;font-size:14px;color:#9cf}
+textarea,input{width:96%;margin:4px 2%;padding:8px;box-sizing:border-box}
+button{margin:4px 2%;padding:8px 14px}
+#list div{padding:12px;border-bottom:1px solid #333}
+</style>
+</head>
+<body>
+<video id="v" controls autoplay playsinline></video>
+<div id="st">Додай плейлисти</div>
+<details>
+<summary style="padding:8px">Плейлисти</summary>
+<textarea id="urls" rows="6" placeholder="По одному посиланню в рядку"></textarea>
+<button id="save">Зберегти й завантажити</button>
+</details>
+<input id="q" placeholder="Пошук каналу">
+<div id="list"></div>
+<script>
+const $ = id => document.getElementById(id);
+const norm = s => s.toLowerCase().replace(/\s+/g, ' ').trim();
+let channels = new Map();
+let hls = null;
+
+function parse(text, idx) {
+  let name = null;
+  for (const line of text.split(/\r?\n/)) {
+    const t = line.trim();
+    if (t.startsWith('#EXTINF')) {
+      name = t.substring(t.lastIndexOf(',') + 1).trim();
+    } else if (t && !t.startsWith('#') && name) {
+      const k = norm(name);
+      if (!channels.has(k)) channels.set(k, {name: name, srcs: []});
+      channels.get(k).srcs.push({url: t, pl: idx});
+      name = null;
+    }
+  }
+}
+
+async function load() {
+  channels = new Map();
+  const urls = $('urls').value.split('\n').map(s => s.trim()).filter(Boolean);
+  localStorage.setItem('urls', urls.join('\n'));
+  $('st').textContent = 'Завантаження...';
+  for (let i = 0; i < urls.length; i++) {
+    try {
+      const r = await fetch(urls[i]);
+      parse(await r.text(), i);
+    } catch (e) {
+      $('st').textContent = 'Плейлист ' + (i + 1) + ' недоступний';
+    }
+  }
+  render();
+}
+
+function render() {
+  const q = norm($('q').value);
+  const box = $('list');
+  box.innerHTML = '';
+  for (const c of channels.values()) {
+    if (q && !norm(c.name).includes(q)) continue;
+    const d = document.createElement('div');
+    d.textContent = c.name;
+    d.onclick = () => play(c, 0);
+    box.appendChild(d);
+  }
+}
+
+function play(c, i) {
+  if (i >= c.srcs.length) {
+    $('st').textContent = 'Жоден плейлист не працює для: ' + c.name;
+    return;
+  }
+  const s = c.srcs[i];
+  $('st').textContent = c.name + ' (плейлист ' + (s.pl + 1) + ')';
+  const v = $('v');
+  if (hls) { hls.destroy(); hls = null; }
+  let done = false;
+  let timer = null;
+  const fail = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    play(c, i + 1);
+  };
+  v.onerror = fail;
+  v.onplaying = () => { done = true; clearTimeout(timer); };
+  timer = setTimeout(() => { if (v.readyState < 2) fail(); }, 10000);
+  if (/\.m3u8/i.test(s.url) && window.Hls && Hls.isSupported()) {
+    hls = new Hls();
+    hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(); });
+    hls.loadSource(s.url);
+    hls.attachMedia(v);
+    v.play().catch(() => {});
+  } else {
+    v.src = s.url;
+    v.play().catch(() => {});
+  }
+}
+
+$('save').onclick = load;
+$('q').oninput = render;
+$('urls').value = localStorage.getItem('urls') || '';
+if ($('urls').value) load();
+</script>
+</body>
+</html>
