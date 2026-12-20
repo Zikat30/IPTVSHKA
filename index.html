@@ -103,6 +103,10 @@ button{font-family:inherit}
 .lbl{display:block;margin:16px 0 6px;font-size:14px}
 .chk{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:14px;line-height:1.35}
 .chk input{margin-top:2px;width:20px;height:20px;accent-color:var(--acc);flex:none}
+#app.fs,#app.fs #stage{background:#000}
+#app.fs #top{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+#app.fs #bot{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+#app.fs #stage:not(.ui){cursor:none}
 #more{padding:14px;text-align:center;color:var(--dim);font-size:13px}
 
 /* fullscreen mode: video on whole screen, panel is a drawer */
@@ -1011,7 +1015,7 @@ function showUi() {
   clearTimeout(uiT);
   uiT = setTimeout(() => {
     if (!v.paused && !app.classList.contains('pan')) stage.classList.remove('ui');
-  }, 4000);
+  }, 3000);
 }
 
 stage.addEventListener('click', e => {
@@ -1110,6 +1114,7 @@ let fsSuppress = false;
 function updateFs() {
   const on = fsManual || (mq.matches && !fsSuppress);
   app.classList.toggle('fs', on);
+  if (ExtPlayer) ExtPlayer.setImmersive({value: on}).catch(() => {});
   if (on && !ovStack.includes('fs')) pushOv('fs');
   if (!on) { app.classList.remove('pan'); dropOv('fs'); }
   showUi();
