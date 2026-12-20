@@ -12,7 +12,7 @@ body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--
 #top{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:env(safe-area-inset-top)}
 video{display:block;width:100%;max-height:38vh;background:#000}
 #bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
-#st{flex:1;font-size:13px;color:var(--dim);word-break:break-word}
+#st{flex:1;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #st.ok{color:#6ee7a0}#st.err{color:#ff8a8a}
 .ib{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:8px 11px;font-size:15px}
 .ib.on{background:var(--acc);border-color:var(--acc)}
@@ -177,47 +177,37 @@ function render() {
   }
 }
 
-function attemptsFor(c) {
-  const a = [];
-  for (const s of c.srcs) {
-    a.push({s, m: 'native'});
-    if (/\.m3u8/i.test(s.url) && window.Hls && Hls.isSupported()) a.push({s, m: 'hls'});
-  }
-  return a;
-}
-
-function play(c, i, list, errs) {
-  if (i === 0) { nowKey = c.key; render(); list = attemptsFor(c); errs = []; }
-  if (i >= list.length) {
-    setSt('Не грає: ' + c.name + ' [' + errs.slice(-3).join('; ') + ']', 'err');
+function play(c, i) {
+  if (i === 0) { nowKey = c.key; render(); }
+  if (i >= c.srcs.length) {
+    setSt('Жоден плейлист не грає: ' + c.name, 'err');
     return;
   }
-  const {s, m} = list[i];
-  setSt(c.name + ' · плейлист ' + (s.pl + 1) + ' · ' + m);
+  const s = c.srcs[i];
+  setSt(c.name + ' · плейлист ' + (s.pl + 1));
   const v = $('v');
   if (hls) { hls.destroy(); hls = null; }
-  v.removeAttribute('src');
-  v.load();
   let done = false, timer = null;
-  const fail = why => {
+  const fail = () => {
     if (done) return;
     done = true;
     clearTimeout(timer);
-    errs.push('п' + (s.pl + 1) + ' ' + m + ' ' + why);
-    play(c, i + 1, list, errs);
+    play(c, i + 1);
   };
-  v.onerror = () => fail('err' + (v.error ? v.error.code : '?'));
+  v.onerror = fail;
   v.onplaying = () => { done = true; clearTimeout(timer); setSt(c.name + ' · плейлист ' + (s.pl + 1), 'ok'); };
-  timer = setTimeout(() => fail('timeout'), 9000);
-  if (m === 'hls') {
+  timer = setTimeout(fail, 12000);
+  const native = v.canPlayType('application/vnd.apple.mpegurl');
+  if (/\.m3u8/i.test(s.url) && !native && window.Hls && Hls.isSupported()) {
     hls = new Hls();
-    hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(d.details); });
+    hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(); });
     hls.loadSource(s.url);
     hls.attachMedia(v);
+    v.play().catch(() => {});
   } else {
     v.src = s.url;
+    v.play().catch(() => {});
   }
-  v.play().catch(() => {});
 }
 
 $('go').onclick = load;
