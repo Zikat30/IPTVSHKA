@@ -184,6 +184,179 @@ jobs:
               call.resolve(r);
             }
 
+            private static String normName(String s) {
+              return s == null ? "" : s.toLowerCase().replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+            }
+
+            private static long parseXmlTime(String s) {
+              if (s == null) return 0;
+              try {
+                s = s.trim();
+                String zone = "+0000";
+                String d = s;
+                int sp = s.indexOf(' ');
+                if (sp > 0) {
+                  d = s.substring(0, sp);
+                  zone = s.substring(sp + 1).trim();
+                }
+                if (!zone.matches("[+-]\\d{4}")) zone = "+0000";
+                if (d.length() == 12) d = d + "00";
+                if (d.length() < 14) return 0;
+                d = d.substring(0, 14);
+                java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyyMMddHHmmss Z", java.util.Locale.US);
+                return f.parse(d + " " + zone).getTime() / 1000;
+              } catch (Exception e) {
+                return 0;
+              }
+            }
+
+            private java.io.File epgFile(String url) throws Exception {
+              java.io.File dir = getContext().getCacheDir();
+              java.io.File f = new java.io.File(dir, "epg_" + Integer.toHexString(url.hashCode()) + ".xml");
+              if (f.exists() && f.length() > 1000 && System.currentTimeMillis() - f.lastModified() < 6L * 3600L * 1000L) return f;
+              String cur = url;
+              java.net.HttpURLConnection con = null;
+              for (int k = 0; k < 6; k++) {
+                con = (java.net.HttpURLConnection) new java.net.URL(cur).openConnection();
+                con.setInstanceFollowRedirects(false);
+                con.setConnectTimeout(15000);
+                con.setReadTimeout(60000);
+                con.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) IPTVSHKA");
+                int code = con.getResponseCode();
+                if (code >= 300 && code < 400) {
+                  String loc = con.getHeaderField("Location");
+                  con.disconnect();
+                  if (loc == null) throw new Exception("redirect");
+                  cur = new java.net.URL(new java.net.URL(cur), loc).toString();
+                  con = null;
+                  continue;
+                }
+                if (code != 200) {
+                  con.disconnect();
+                  throw new Exception("HTTP " + code);
+                }
+                break;
+              }
+              if (con == null) throw new Exception("too many redirects");
+              java.io.InputStream raw = new java.io.BufferedInputStream(con.getInputStream(), 65536);
+              raw.mark(4);
+              int b1 = raw.read();
+              int b2 = raw.read();
+              raw.reset();
+              java.io.InputStream in = (b1 == 0x1f && b2 == 0x8b) ? new java.util.zip.GZIPInputStream(raw, 65536) : raw;
+              java.io.File tmp = new java.io.File(dir, f.getName() + ".tmp");
+              java.io.OutputStream out = new java.io.FileOutputStream(tmp);
+              byte[] buf = new byte[65536];
+              int n;
+              while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+              out.close();
+              in.close();
+              con.disconnect();
+              if (f.exists()) f.delete();
+              tmp.renameTo(f);
+              return f;
+            }
+
+            @PluginMethod
+            public void epg(final PluginCall call) {
+              final String url = call.getString("url");
+              final JSArray ids = call.getArray("ids");
+              final JSArray names = call.getArray("names");
+              if (url == null) {
+                call.reject("no url");
+                return;
+              }
+              new Thread(() -> {
+                try {
+                  java.io.File f = epgFile(url);
+                  HashSet<String> resolved = new HashSet<>();
+                  HashSet<String> wantNames = new HashSet<>();
+                  if (ids != null) {
+                    for (int i = 0; i < ids.length(); i++) {
+                      String x = ids.getString(i);
+                      if (x != null && !x.isEmpty()) resolved.add(x.toLowerCase());
+                    }
+                  }
+                  if (names != null) {
+                    for (int i = 0; i < names.length(); i++) {
+                      String x = normName(names.getString(i));
+                      if (!x.isEmpty()) wantNames.add(x);
+                    }
+                  }
+                  org.xmlpull.v1.XmlPullParser p = android.util.Xml.newPullParser();
+                  p.setInput(new java.io.BufferedInputStream(new java.io.FileInputStream(f), 65536), null);
+                  JSArray out = new JSArray();
+                  long now = System.currentTimeMillis() / 1000;
+                  long minT = now - 10L * 86400L;
+                  long maxT = now + 4L * 86400L;
+                  String curCh = null;
+                  boolean inProg = false;
+                  long ps = 0;
+                  long pe = 0;
+                  String title = null;
+                  String desc = null;
+                  int ev = p.getEventType();
+                  while (ev != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                    if (ev == org.xmlpull.v1.XmlPullParser.START_TAG) {
+                      String tag = p.getName();
+                      if (tag.equals("channel")) {
+                        curCh = p.getAttributeValue(null, "id");
+                      } else if (tag.equals("display-name")) {
+                        String nm = p.nextText();
+                        if (curCh != null && wantNames.contains(normName(nm))) resolved.add(curCh.toLowerCase());
+                      } else if (tag.equals("programme")) {
+                        String ch = p.getAttributeValue(null, "channel");
+                        inProg = ch != null && resolved.contains(ch.toLowerCase());
+                        if (inProg) {
+                          ps = parseXmlTime(p.getAttributeValue(null, "start"));
+                          pe = parseXmlTime(p.getAttributeValue(null, "stop"));
+                          title = null;
+                          desc = null;
+                          if (ps == 0 || pe < minT || ps > maxT) inProg = false;
+                        }
+                      } else if (inProg && tag.equals("title") && title == null) {
+                        title = p.nextText();
+                      } else if (inProg && tag.equals("desc") && desc == null) {
+                        desc = p.nextText();
+                      }
+                    } else if (ev == org.xmlpull.v1.XmlPullParser.END_TAG) {
+                      String tag = p.getName();
+                      if (tag.equals("channel")) {
+                        curCh = null;
+                      } else if (tag.equals("programme") && inProg) {
+                        JSObject o = new JSObject();
+                        o.put("s", ps);
+                        o.put("e", pe);
+                        o.put("t", title == null ? "" : title.trim());
+                        String dd = desc == null ? "" : desc.trim();
+                        if (dd.length() > 400) dd = dd.substring(0, 400);
+                        o.put("d", dd);
+                        out.put(o);
+                        inProg = false;
+                      }
+                    }
+                    ev = p.next();
+                  }
+                  JSObject res = new JSObject();
+                  res.put("progs", out);
+                  call.resolve(res);
+                } catch (Exception e) {
+                  call.reject(String.valueOf(e.getMessage()));
+                }
+              }).start();
+            }
+
+            @PluginMethod
+            public void epgClear(PluginCall call) {
+              java.io.File[] fs = getContext().getCacheDir().listFiles();
+              if (fs != null) {
+                for (java.io.File f : fs) {
+                  if (f.getName().startsWith("epg_")) f.delete();
+                }
+              }
+              call.resolve();
+            }
+
             @PluginMethod
             public void setImmersive(PluginCall call) {
               final boolean on = Boolean.TRUE.equals(call.getBoolean("value", false));
