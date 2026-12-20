@@ -17,10 +17,27 @@ button{font-family:inherit}
 /* player stage */
 #stage{position:relative;flex:none;width:100%;aspect-ratio:16/9;max-height:40vh;background:#000;overflow:hidden}
 #v{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-#st{position:absolute;left:0;right:0;top:0;padding:10px 14px 22px;font-size:13px;color:#fff;background:linear-gradient(#000c,#0000);z-index:2;pointer-events:none;word-break:break-word;transition:opacity .2s}
+#st{position:absolute;left:0;right:0;top:56px;padding:4px 14px;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;z-index:2;pointer-events:none;word-break:break-word;transition:opacity .2s}
 #st.ok{color:#9ff0b8}#st.err{color:#ffb4b4}
-#ctl{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:22px 12px 10px;background:linear-gradient(#0000,#000c);z-index:3;transition:opacity .2s}
-#stage:not(.ui) #ctl,#stage:not(.ui) #st:not(.err){opacity:0;pointer-events:none}
+#top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:8px 10px;background:linear-gradient(#000c,#0000);z-index:3;transition:opacity .2s}
+#top .cb{background:none;border:0;min-width:40px;font-size:22px;padding:0 6px}
+#ttl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;font-weight:600;color:#fff}
+.eng{background:none;border:1px solid #fff5;color:#fff;border-radius:8px;padding:6px 9px;font-size:12px;white-space:nowrap}
+#bot{position:absolute;left:0;right:0;bottom:0;z-index:3;background:linear-gradient(#0000,#000d);padding:22px 12px 8px;transition:opacity .2s}
+#tl{display:flex;align-items:center;gap:10px;color:#fff;font-size:13px;margin-bottom:4px}
+#seek{flex:1;display:none;accent-color:#7cc8ff}
+#tl.vod #seek{display:block}
+#tl.vod .grow{display:none}
+.grow{flex:1}
+#ctl{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.cb.big{min-width:56px;font-size:22px}
+#back{display:none}
+#app.fs #back{display:inline-block}
+#stage:not(.ui) #top,#stage:not(.ui) #bot,#stage:not(.ui) #st:not(.err){opacity:0;pointer-events:none}
+#unlock{display:none;position:absolute;left:14px;bottom:22px;z-index:6}
+#app.locked #unlock{display:block}
+#app.locked #stage:not(.ui) #unlock{opacity:0;pointer-events:none}
+#app.locked #top,#app.locked #bot,#app.locked #adj{display:none}
 .cb{background:#0008;border:1px solid #fff3;color:#fff;border-radius:10px;min-width:44px;height:40px;font-size:18px;padding:0 10px}
 .cb:active{background:var(--acc)}
 .sp{flex:1}
@@ -54,7 +71,7 @@ button{font-family:inherit}
 #stage{touch-action:none}
 #hud{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#000b;color:#fff;border-radius:14px;padding:12px 18px;font-size:20px;z-index:4;opacity:0;pointer-events:none;transition:opacity .15s}
 #hud.on{opacity:1}
-#adj{position:absolute;right:12px;bottom:68px;background:#000d;border:1px solid #fff2;border-radius:12px;padding:10px 14px;z-index:4;display:none;flex-direction:column;gap:10px}
+#adj{position:absolute;right:12px;bottom:112px;background:#000d;border:1px solid #fff2;border-radius:12px;padding:10px 14px;z-index:4;display:none;flex-direction:column;gap:10px}
 #adj.open{display:flex}
 #adj label{display:flex;align-items:center;gap:10px;color:#fff;font-size:18px}
 #adj input{width:min(200px,50vw);accent-color:var(--acc)}
@@ -88,7 +105,8 @@ button{font-family:inherit}
 /* fullscreen mode: video on whole screen, panel is a drawer */
 #app.fs{padding-top:0}
 #app.fs #stage{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto}
-#app.fs #panel{position:absolute;top:0;right:0;bottom:0;width:min(440px,85vw);z-index:10;background:rgba(11,15,23,.97);transform:translateX(105%);transition:transform .2s;padding-top:env(safe-area-inset-top)}
+#app.fs #panel{position:absolute;top:0;left:0;bottom:0;width:min(440px,85vw);z-index:10;background:rgba(11,15,23,.97);transform:translateX(-105%);transition:transform .2s;padding-top:env(safe-area-inset-top)}
+@media (orientation:landscape){#app.fs #panel{width:min(46vw,480px)}}
 #app.fs.pan #panel{transform:none}
 #app.fs #pclose,#app.fs #lb{display:inline-block}
 
@@ -110,20 +128,31 @@ button{font-family:inherit}
 <div id="app">
   <div id="stage" class="ui">
     <video id="v" autoplay playsinline></video>
+    <div id="top">
+      <button class="cb" id="back" data-it="tBack">←</button>
+      <div id="ttl"></div>
+      <button class="eng" id="eng" data-it="engTitle">AUTO</button>
+      <button class="cb" id="favb" data-it="tFavT">☆</button>
+      <button class="cb" id="more">⋮</button>
+    </div>
     <div id="st"></div>
     <div id="hud"></div>
     <div id="adj">
       <label>☀<input type="range" id="bri" min="2" max="100"></label>
       <label>🔊<input type="range" id="vol" min="0" max="100"></label>
     </div>
-    <div id="ctl">
-      <button class="cb" id="prev" data-it="tPrev">⏮</button>
-      <button class="cb" id="pp">⏸</button>
-      <button class="cb" id="next" data-it="tNext">⏭</button>
-      <span class="sp"></span>
-      <button class="cb" id="adjb" data-it="tAdj">🔊</button>
-      <button class="cb" id="lb" data-it="tList">☰</button>
-      <button class="cb" id="fs">⛶</button>
+    <button class="cb" id="unlock">🔒</button>
+    <div id="bot">
+      <div id="tl"><span id="t0"></span><input type="range" id="seek" min="0" max="1" step="1" value="0"><span class="grow"></span><span id="t1"></span></div>
+      <div id="ctl">
+        <button class="cb" id="lb" data-it="tList">☰</button>
+        <button class="cb" id="prev" data-it="tPrev">⏮</button>
+        <button class="cb big" id="pp">⏸</button>
+        <button class="cb" id="next" data-it="tNext">⏭</button>
+        <button class="cb" id="adjb" data-it="tAdj">🔊</button>
+        <button class="cb" id="asp" data-it="tAspect">▭</button>
+        <button class="cb" id="fs">⤢</button>
+      </div>
     </div>
   </div>
 
@@ -206,6 +235,7 @@ const I18N = {
     plCur:'Поточні (за пріоритетом)', plRec:'Останні', plEmpty:'Немає поточних плейлистів. Натисни ＋', fileTag:'Файл', addUrl:'Додати URL', addFile:'Вибрати файл',
     mOpen:'Відкрити', mAdd:'Додати до поточних', mUp:'Вище', mDown:'Нижче', mRemove:'Прибрати з поточних', mEdit:'Змінити', mDelete:'Видалити',
     delQ:n=>`Видалити «${n}»?`, dName:'Назва', dUrl:'Посилання (URL)', cancel:'Скасувати', ok:'Зберегти', tooBig:'Не вдалося зберегти файл (завеликий)',
+    mLock:'Блокування екрана', mSleep:'Таймер сну', mPip:'Картинка в картинці', mSettings:'Налаштування', off:'Вимкнути', min:'хв', sleepDone:'Таймер сну: відтворення зупинено', aFit:'Вписати', aCrop:'Обрізати по краях', aStretch:'Розтягнути', engTitle:'Рушій відтворення', tBack:'Назад', tAspect:'Формат кадру', tFavT:'Вибране',
     loading:'Завантаження...', done:n=>`Готово. Каналів: ${n}`, bad:(l,n)=>`Недоступні плейлисти: ${l}. Каналів: ${n}`,
     noPl:'Додай хоча б один плейлист', src:n=>`джерел: ${n}`, shown:(a,b)=>`Показано ${a} з ${b}. Уточни пошук.`,
     none:'Нічого не знайдено', pl:'плейлист', fail:'Не грає', opened:'Відкрито у', extFail:'Не вдалося відкрити плеєр, граю у вбудованому'
@@ -221,6 +251,7 @@ const I18N = {
     plCur:'Current (by priority)', plRec:'Recent', plEmpty:'No current playlists. Tap ＋', fileTag:'File', addUrl:'Add URL', addFile:'Choose file',
     mOpen:'Open', mAdd:'Add to current', mUp:'Move up', mDown:'Move down', mRemove:'Remove from current', mEdit:'Edit', mDelete:'Delete',
     delQ:n=>`Delete "${n}"?`, dName:'Name', dUrl:'Link (URL)', cancel:'Cancel', ok:'Save', tooBig:'Could not save the file (too large)',
+    mLock:'Screen lock', mSleep:'Sleep timer', mPip:'Picture-in-picture', mSettings:'Settings', off:'Off', min:'min', sleepDone:'Sleep timer: playback stopped', aFit:'Fit', aCrop:'Crop', aStretch:'Stretch', engTitle:'Playback engine', tBack:'Back', tAspect:'Aspect ratio', tFavT:'Favorite',
     loading:'Loading...', done:n=>`Done. Channels: ${n}`, bad:(l,n)=>`Unavailable playlists: ${l}. Channels: ${n}`,
     noPl:'Add at least one playlist', src:n=>`sources: ${n}`, shown:(a,b)=>`Showing ${a} of ${b}. Refine your search.`,
     none:'Nothing found', pl:'playlist', fail:'Not playing', opened:'Opened in', extFail:'Could not open the player, using the built-in one'
@@ -236,6 +267,7 @@ const I18N = {
     plCur:'Aktuell (nach Priorität)', plRec:'Zuletzt', plEmpty:'Keine aktuellen Playlists. Tippe auf ＋', fileTag:'Datei', addUrl:'URL hinzufügen', addFile:'Datei wählen',
     mOpen:'Öffnen', mAdd:'Zu aktuellen hinzufügen', mUp:'Nach oben', mDown:'Nach unten', mRemove:'Aus aktuellen entfernen', mEdit:'Bearbeiten', mDelete:'Löschen',
     delQ:n=>`„${n}“ löschen?`, dName:'Name', dUrl:'Link (URL)', cancel:'Abbrechen', ok:'Speichern', tooBig:'Datei konnte nicht gespeichert werden (zu groß)',
+    mLock:'Bildschirmsperre', mSleep:'Ausschalttimer', mPip:'Bild-im-Bild', mSettings:'Einstellungen', off:'Aus', min:'Min.', sleepDone:'Ausschalttimer: Wiedergabe gestoppt', aFit:'Einpassen', aCrop:'Zuschneiden', aStretch:'Strecken', engTitle:'Wiedergabe-Engine', tBack:'Zurück', tAspect:'Seitenverhältnis', tFavT:'Favorit',
     loading:'Wird geladen...', done:n=>`Fertig. Sender: ${n}`, bad:(l,n)=>`Nicht erreichbare Playlists: ${l}. Sender: ${n}`,
     noPl:'Füge mindestens eine Playlist hinzu', src:n=>`Quellen: ${n}`, shown:(a,b)=>`${a} von ${b} angezeigt. Suche verfeinern.`,
     none:'Nichts gefunden', pl:'Playlist', fail:'Läuft nicht', opened:'Geöffnet in', extFail:'Player konnte nicht geöffnet werden, integrierter Player wird verwendet'
@@ -251,6 +283,7 @@ const I18N = {
     plCur:'Actuelles (par priorité)', plRec:'Récentes', plEmpty:'Aucune playlist actuelle. Appuyez sur ＋', fileTag:'Fichier', addUrl:'Ajouter une URL', addFile:'Choisir un fichier',
     mOpen:'Ouvrir', mAdd:'Ajouter aux actuelles', mUp:'Monter', mDown:'Descendre', mRemove:'Retirer des actuelles', mEdit:'Modifier', mDelete:'Supprimer',
     delQ:n=>`Supprimer « ${n} » ?`, dName:'Nom', dUrl:'Lien (URL)', cancel:'Annuler', ok:'Enregistrer', tooBig:'Impossible d’enregistrer le fichier (trop volumineux)',
+    mLock:'Verrouillage de l’écran', mSleep:'Minuterie de veille', mPip:'Image dans l’image', mSettings:'Paramètres', off:'Désactivé', min:'min', sleepDone:'Minuterie : lecture arrêtée', aFit:'Ajuster', aCrop:'Rogner', aStretch:'Étirer', engTitle:'Moteur de lecture', tBack:'Retour', tAspect:'Format de l’image', tFavT:'Favori',
     loading:'Chargement...', done:n=>`Terminé. Chaînes : ${n}`, bad:(l,n)=>`Playlists indisponibles : ${l}. Chaînes : ${n}`,
     noPl:'Ajoutez au moins une playlist', src:n=>`sources : ${n}`, shown:(a,b)=>`${a} sur ${b} affichées. Précisez la recherche.`,
     none:'Aucun résultat', pl:'playlist', fail:'Ne lit pas', opened:'Ouvert dans', extFail:'Impossible d’ouvrir le lecteur, lecture dans le lecteur intégré'
@@ -309,7 +342,7 @@ function hideOv(k) {
       $('list').scrollTop = 0;
     }
   }
-  else if (k === 'fs') { fsManual = false; try { document.exitFullscreen && document.fullscreenElement && document.exitFullscreen(); } catch (e) {} updateFs(); }
+  else if (k === 'fs') { fsManual = false; fsSuppress = true; try { document.exitFullscreen && document.fullscreenElement && document.exitFullscreen(); } catch (e) {} updateFs(); }
 }
 function closeOv(k) {
   if (ovStack[ovStack.length - 1] === k) { history.back(); return; }
@@ -781,8 +814,10 @@ function step(d) {
 function attemptsFor(c) {
   const a = [];
   for (const s of c.srcs) {
-    a.push({s, m: 'native'});
-    if (/\.m3u8/i.test(s.url) && window.Hls && Hls.isSupported()) a.push({s, m: 'hls'});
+    const canHls = /\.m3u8/i.test(s.url) && window.Hls && Hls.isSupported();
+    if (eng === 'hls' && canHls) a.push({s, m: 'hls'});
+    else if (eng === 'native') a.push({s, m: 'native'});
+    else { a.push({s, m: 'native'}); if (canHls) a.push({s, m: 'hls'}); }
   }
   return a;
 }
@@ -804,6 +839,7 @@ async function play(c, i, list, errs) {
   if (i === 0) {
     nowKey = c.key;
     markNow();
+    updateNow(c);
     showUi();
     if (ExtPlayer && playerPref !== 'internal') {
       if (await openExternal(c)) return;
@@ -816,6 +852,7 @@ async function play(c, i, list, errs) {
     return;
   }
   const {s, m} = list[i];
+  $('eng').textContent = eng === 'auto' ? 'AUTO · ' + m : engName[eng];
   setSt(() => c.name + ' · ' + t('pl') + ' ' + (s.pl + 1) + ' · ' + m);
   if (hls) { hls.destroy(); hls = null; }
   v.removeAttribute('src');
@@ -860,7 +897,8 @@ function showUi() {
 stage.addEventListener('click', e => {
   if (!e.target.closest('#adj, #adjb')) $('adj').classList.remove('open');
   if (swiped) { swiped = false; return; }
-  if (e.target.closest('button, #adj')) { showUi(); return; }
+  if (locked) { showUi(); return; }
+  if (e.target.closest('button, #adj, #seek')) { showUi(); return; }
   if (app.classList.contains('pan')) { closeOv('pan'); return; }
   if (stage.classList.contains('ui')) { stage.classList.remove('ui'); clearTimeout(uiT); }
   else showUi();
@@ -898,7 +936,7 @@ async function syncAdj() {
 
 stage.addEventListener('touchstart', e => {
   swiped = false;
-  if (e.target.closest('#adj') || e.target.closest('button')) { g = null; return; }
+  if (locked || e.target.closest('#adj') || e.target.closest('button') || e.target.closest('#seek')) { g = null; return; }
   const r = stage.getBoundingClientRect();
   const x = e.touches[0].clientX, y = e.touches[0].clientY;
   g = {x, y, mode: null, h: r.height, left: x < r.left + r.width / 2, v0: vol, b0: bri};
@@ -948,18 +986,21 @@ $('pclose').onclick = () => closeOv('pan');
 /* ---------- fullscreen ---------- */
 let fsManual = false;
 const mq = window.matchMedia('(orientation: landscape)');
+let fsSuppress = false;
 function updateFs() {
-  const on = fsManual || mq.matches;
+  const on = fsManual || (mq.matches && !fsSuppress);
   app.classList.toggle('fs', on);
-  if (!on) app.classList.remove('pan');
+  if (on && !ovStack.includes('fs')) pushOv('fs');
+  if (!on) { app.classList.remove('pan'); dropOv('fs'); }
   showUi();
 }
-if (mq.addEventListener) mq.addEventListener('change', updateFs); else mq.addListener(updateFs);
+const onMq = () => { fsSuppress = false; updateFs(); };
+if (mq.addEventListener) mq.addEventListener('change', onMq); else mq.addListener(onMq);
 
 $('fs').onclick = () => {
   if (fsManual) { closeOv('fs'); return; }
   fsManual = true;
-  pushOv('fs');
+  fsSuppress = false;
   try { if (app.requestFullscreen) app.requestFullscreen().catch(() => {}); } catch (e) {}
   try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
   updateFs();
@@ -1002,9 +1043,124 @@ $('lang').onchange = e => {
   applyLang();
 };
 
+/* ---------- new player UI ---------- */
+const engName = {auto: 'AUTO', native: 'NATIVE', hls: 'HLS.js'};
+let eng = localStorage.getItem('eng') || 'auto';
+if (!engName[eng]) eng = 'auto';
+let locked = false, sleepT = null, aspI = 0;
+const ASP = [['contain', 'aFit'], ['cover', 'aCrop'], ['fill', 'aStretch']];
+
+function updateNow(c) {
+  $('ttl').textContent = c.name;
+  $('favb').textContent = favs.has(c.key) ? '★' : '☆';
+}
+
+function toggleFav(c) {
+  if (favs.has(c.key)) favs.delete(c.key); else favs.add(c.key);
+  localStorage.setItem('favs', JSON.stringify([...favs]));
+  $('favb').textContent = favs.has(nowKey) ? '★' : '☆';
+  if (cat === 'favs') {
+    const top = $('list').scrollTop;
+    render();
+    $('list').scrollTop = top;
+  } else {
+    document.querySelectorAll('#list .ch').forEach(d => {
+      const b = d.querySelector('.fv');
+      if (b) b.classList.toggle('on', favs.has(d.dataset.k));
+    });
+  }
+}
+$('favb').onclick = () => { const c = channels.get(nowKey); if (c) toggleFav(c); };
+
+const fmtT = s => {
+  s = Math.floor(s);
+  const m = Math.floor(s / 60), h = Math.floor(m / 60);
+  return (h ? h + ':' + String(m % 60).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0');
+};
+function tickTl() {
+  const vod = isFinite(v.duration) && v.duration > 0 && v.duration < 172800;
+  $('tl').classList.toggle('vod', vod);
+  if (vod) {
+    $('seek').max = v.duration;
+    $('seek').value = v.currentTime;
+    $('t0').textContent = fmtT(v.currentTime);
+    $('t1').textContent = fmtT(v.duration);
+  } else {
+    $('t0').textContent = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    $('t1').textContent = '● LIVE';
+  }
+}
+v.addEventListener('timeupdate', tickTl);
+$('seek').oninput = e => { v.currentTime = Number(e.target.value); showUi(); };
+
+function engMenu() {
+  const mk = (k, label) => [(eng === k ? '◉ ' : '○ ') + label, () => {
+    eng = k;
+    localStorage.setItem('eng', k);
+    $('eng').textContent = engName[k];
+    const c = channels.get(nowKey);
+    if (c) play(c, 0);
+  }];
+  openSheet([mk('auto', 'AUTO'), mk('native', 'NATIVE (WebView)'), mk('hls', 'HLS.js')]);
+}
+$('eng').onclick = engMenu;
+
+function setLock(on) {
+  locked = on;
+  app.classList.toggle('locked', on);
+  if (on) app.classList.remove('pan');
+  showUi();
+}
+$('unlock').onclick = () => setLock(false);
+
+function setSleep(min) {
+  clearTimeout(sleepT);
+  sleepT = null;
+  if (!min) { hud('😴 ' + t('off')); return; }
+  sleepT = setTimeout(() => { v.pause(); setSt(() => t('sleepDone'), 'ok'); }, min * 60000);
+  hud('😴 ' + min + ' ' + t('min'));
+}
+function sleepMenu() {
+  openSheet([[t('off'), () => setSleep(0)], ...[15, 30, 45, 60, 90, 120].map(m => [m + ' ' + t('min'), () => setSleep(m)])]);
+}
+
+async function enterPip() {
+  fsManual = true;
+  updateFs();
+  try {
+    if (ExtPlayer) await ExtPlayer.enterPip();
+    else await v.requestPictureInPicture();
+  } catch (e) {
+    try { await v.requestPictureInPicture(); } catch (e2) {}
+  }
+}
+
+function moreMenu() {
+  const items = [[t('mLock'), () => setLock(true)], [t('mSleep'), sleepMenu]];
+  if (ExtPlayer || document.pictureInPictureEnabled) items.push([t('mPip'), enterPip]);
+  items.push([t('mSettings'), openSettings]);
+  openSheet(items);
+}
+$('more').onclick = moreMenu;
+
+$('asp').onclick = () => {
+  aspI = (aspI + 1) % ASP.length;
+  v.style.objectFit = ASP[aspI][0];
+  hud('▭ ' + t(ASP[aspI][1]));
+  showUi();
+};
+
+$('back').onclick = () => {
+  if (app.classList.contains('pan')) { closeOv('pan'); return; }
+  closeOv('fs');
+};
+
+
 /* ---------- start ---------- */
 applyLang();
 updateFs();
+$('eng').textContent = engName[eng];
+tickTl();
 $('bri').parentElement.style.display = ExtPlayer ? '' : 'none';
 syncAdj();
 if (ExtPlayer) refreshApps();
