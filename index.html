@@ -59,6 +59,8 @@ button{font-family:inherit}
 #adj label{display:flex;align-items:center;gap:10px;color:#fff;font-size:18px}
 #adj input{width:min(200px,50vw);accent-color:var(--acc)}
 #stage:not(.ui) #adj{opacity:0;pointer-events:none}
+#diag{white-space:pre-wrap;word-break:break-all;font-size:11px;color:var(--dim);background:var(--card);border-radius:10px;padding:10px;margin:10px 0 0;max-height:300px;overflow:auto}
+#diag:empty{display:none}
 #more{padding:14px;text-align:center;color:var(--dim);font-size:13px}
 
 /* fullscreen mode: video on whole screen, panel is a drawer */
@@ -132,6 +134,12 @@ button{font-family:inherit}
   </div>
 
   <div class="sec">
+    <h3 data-i="sDiag"></h3>
+    <button class="btn sec2" id="diagb" data-i="diagBtn"></button>
+    <pre id="diag"></pre>
+  </div>
+
+  <div class="sec">
     <h3 data-i="sLang"></h3>
     <select id="lang">
       <option value="uk">Українська</option>
@@ -162,7 +170,7 @@ const I18N = {
     plHint:'Перше посилання головне. Якщо канал не грає, береться той самий канал (за назвою) з наступного плейлиста.',
     save:'Зберегти й завантажити', sPlayer:'Відеоплеєр', pInt:'Вбудований плеєр (з категоріями й списком)', pChooser:'Зовнішній: системний вибір',
     pHintApp:'Вбудований плеєр показує категорії та канали прямо в плеєрі й перемикає на резервні плейлисти. Зовнішні плеєри цього не вміють.',
-    pHintWeb:'Вибір зовнішнього плеєра працює лише в Android-додатку.', pRefresh:'Оновити список додатків', sLang:'Мова',
+    pHintWeb:'Вибір зовнішнього плеєра працює лише в Android-додатку.', pRefresh:'Оновити список додатків', sLang:'Мова', sDiag:'Діагностика', diagBtn:'Показати початок плейлиста',
     loading:'Завантаження...', done:n=>`Готово. Каналів: ${n}`, bad:(l,n)=>`Недоступні плейлисти: ${l}. Каналів: ${n}`,
     noPl:'Додай хоча б один плейлист', src:n=>`джерел: ${n}`, shown:(a,b)=>`Показано ${a} з ${b}. Уточни пошук.`,
     none:'Нічого не знайдено', pl:'плейлист', fail:'Не грає', opened:'Відкрито у', extFail:'Не вдалося відкрити плеєр, граю у вбудованому'
@@ -174,7 +182,7 @@ const I18N = {
     plHint:'The first link has top priority. If a channel fails, the same channel (by name) is taken from the next playlist.',
     save:'Save and load', sPlayer:'Video player', pInt:'Built-in player (with categories and list)', pChooser:'External: system chooser',
     pHintApp:'The built-in player shows categories and channels inside the player and falls back to other playlists. External players cannot do that.',
-    pHintWeb:'Choosing an external player works only in the Android app.', pRefresh:'Refresh app list', sLang:'Language',
+    pHintWeb:'Choosing an external player works only in the Android app.', pRefresh:'Refresh app list', sLang:'Language', sDiag:'Diagnostics', diagBtn:'Show start of the playlist',
     loading:'Loading...', done:n=>`Done. Channels: ${n}`, bad:(l,n)=>`Unavailable playlists: ${l}. Channels: ${n}`,
     noPl:'Add at least one playlist', src:n=>`sources: ${n}`, shown:(a,b)=>`Showing ${a} of ${b}. Refine your search.`,
     none:'Nothing found', pl:'playlist', fail:'Not playing', opened:'Opened in', extFail:'Could not open the player, using the built-in one'
@@ -186,7 +194,7 @@ const I18N = {
     plHint:'Der erste Link hat Vorrang. Läuft ein Sender nicht, wird derselbe Sender (nach Name) aus der nächsten Playlist genommen.',
     save:'Speichern und laden', sPlayer:'Videoplayer', pInt:'Integrierter Player (mit Kategorien und Liste)', pChooser:'Extern: Systemauswahl',
     pHintApp:'Der integrierte Player zeigt Kategorien und Sender im Player und wechselt auf andere Playlists. Externe Player können das nicht.',
-    pHintWeb:'Die Wahl eines externen Players funktioniert nur in der Android-App.', pRefresh:'App-Liste aktualisieren', sLang:'Sprache',
+    pHintWeb:'Die Wahl eines externen Players funktioniert nur in der Android-App.', pRefresh:'App-Liste aktualisieren', sLang:'Sprache', sDiag:'Diagnose', diagBtn:'Anfang der Playlist anzeigen',
     loading:'Wird geladen...', done:n=>`Fertig. Sender: ${n}`, bad:(l,n)=>`Nicht erreichbare Playlists: ${l}. Sender: ${n}`,
     noPl:'Füge mindestens eine Playlist hinzu', src:n=>`Quellen: ${n}`, shown:(a,b)=>`${a} von ${b} angezeigt. Suche verfeinern.`,
     none:'Nichts gefunden', pl:'Playlist', fail:'Läuft nicht', opened:'Geöffnet in', extFail:'Player konnte nicht geöffnet werden, integrierter Player wird verwendet'
@@ -198,7 +206,7 @@ const I18N = {
     plHint:'Le premier lien est prioritaire. Si une chaîne ne marche pas, la même chaîne (par nom) est prise dans la playlist suivante.',
     save:'Enregistrer et charger', sPlayer:'Lecteur vidéo', pInt:'Lecteur intégré (avec catégories et liste)', pChooser:'Externe : choix du système',
     pHintApp:'Le lecteur intégré affiche les catégories et les chaînes dans le lecteur et bascule vers les autres playlists. Les lecteurs externes ne le font pas.',
-    pHintWeb:'Le choix d’un lecteur externe ne fonctionne que dans l’application Android.', pRefresh:'Actualiser la liste des applications', sLang:'Langue',
+    pHintWeb:'Le choix d’un lecteur externe ne fonctionne que dans l’application Android.', pRefresh:'Actualiser la liste des applications', sLang:'Langue', sDiag:'Diagnostic', diagBtn:'Afficher le début de la playlist',
     loading:'Chargement...', done:n=>`Terminé. Chaînes : ${n}`, bad:(l,n)=>`Playlists indisponibles : ${l}. Chaînes : ${n}`,
     noPl:'Ajoutez au moins une playlist', src:n=>`sources : ${n}`, shown:(a,b)=>`${a} sur ${b} affichées. Précisez la recherche.`,
     none:'Aucun résultat', pl:'playlist', fail:'Ne lit pas', opened:'Ouvert dans', extFail:'Impossible d’ouvrir le lecteur, lecture dans le lecteur intégré'
@@ -326,11 +334,15 @@ function parse(text, idx) {
   let meta = null, grp = '';
   for (const line of text.split(/\r?\n/)) {
     const tt = line.trim();
-    if (tt.startsWith('#EXTGRP:')) { grp = tt.slice(8).trim(); continue; }
+    if (tt.startsWith('#EXTGRP:')) {
+      const gv = tt.slice(8).trim();
+      if (meta) { if (!meta.group) meta.group = gv; } else grp = gv;
+      continue;
+    }
     if (tt.startsWith('#EXTINF')) {
       const name = tt.substring(tt.lastIndexOf(',') + 1).trim();
       const logo = (tt.match(/tvg-logo="([^"]*)"/i) || [])[1] || '';
-      const group = ((tt.match(/group-title\s*=\s*["']([^"']*)["']/i) || [])[1] || grp).trim();
+      const group = ((tt.match(/(?:group-title|tvg-group|group)\s*=\s*["']([^"']*)["']/i) || [])[1] || grp).trim();
       meta = {name, logo, group};
     } else if (tt && !tt.startsWith('#') && meta && meta.name) {
       const k = norm(meta.name);
@@ -764,6 +776,16 @@ function openSettings() {
 $('cfgb').onclick = openSettings;
 $('sclose').onclick = () => closeOv('set');
 $('go').onclick = load;
+$('diagb').onclick = async () => {
+  const u = $('urls').value.split('\n').map(s => s.trim()).filter(Boolean)[0];
+  const d = $('diag');
+  if (!u) return;
+  d.textContent = '...';
+  try {
+    const tx = await fetchText(u);
+    d.textContent = tx.split(/\r?\n/).slice(0, 30).map(l => l.slice(0, 220)).join('\n');
+  } catch (e) { d.textContent = String(e); }
+};
 $('q').oninput = render;
 $('prefresh').onclick = refreshApps;
 $('player').onchange = e => {
