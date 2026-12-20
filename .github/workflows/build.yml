@@ -182,6 +182,22 @@ jobs:
             }
 
             @PluginMethod
+            public void enterPip(PluginCall call) {
+              try {
+                if (android.os.Build.VERSION.SDK_INT < 26) {
+                  call.reject("unsupported");
+                  return;
+                }
+                android.app.PictureInPictureParams params = new android.app.PictureInPictureParams.Builder()
+                    .setAspectRatio(new android.util.Rational(16, 9)).build();
+                getActivity().enterPictureInPictureMode(params);
+                call.resolve();
+              } catch (Exception e) {
+                call.reject(e.getMessage());
+              }
+            }
+
+            @PluginMethod
             public void setBrightness(PluginCall call) {
               Double val = call.getDouble("value");
               if (val == null) {
@@ -213,6 +229,7 @@ jobs:
           }
           EOF
           sed -i 's|<application|<queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="http" android:mimeType="video/*"/></intent><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https" android:mimeType="video/*"/></intent></queries><application|' android/app/src/main/AndroidManifest.xml
+          sed -i 's|<activity|<activity android:supportsPictureInPicture="true"|' android/app/src/main/AndroidManifest.xml
 
       - name: Install ImageMagick
         run: |
