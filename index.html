@@ -109,6 +109,33 @@ button{font-family:inherit}
 #app.fs #top{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
 #app.fs #bot{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
 #app.fs #stage:not(.ui){cursor:none}
+#ttlw{flex:1;min-width:0}
+#ttl2{font-size:12px;color:#fff;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:15px}
+#epg{position:fixed;inset:0;z-index:31;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#epg[hidden]{display:none}
+#eh{display:flex;align-items:center;gap:12px;padding:12px 14px;background:#1f5a96;color:#fff;flex:none}
+#eh b{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#eh .ib{background:none;border:0;color:#fff;font-size:22px;padding:0 6px}
+#edays{display:flex;overflow-x:auto;background:#1f5a96;scrollbar-width:none;flex:none}
+#edays::-webkit-scrollbar{display:none}
+.dtab{flex:none;background:none;border:0;border-bottom:3px solid transparent;color:#cfe3f7;padding:12px 14px;font-size:13px;text-transform:uppercase;white-space:nowrap}
+.dtab.on{color:#fff;border-bottom-color:#7cc8ff}
+#elist{flex:1;overflow:auto;padding-bottom:env(safe-area-inset-bottom)}
+.er{display:flex;gap:14px;padding:12px 14px;border-bottom:1px solid var(--line);align-items:flex-start}
+.er:active{background:var(--card)}
+.er.now{background:#14233f}
+.er.past .en b{color:var(--dim)}
+.et{font-size:16px;min-width:52px;color:var(--dim)}
+.en{flex:1;min-width:0}
+.en b{display:block;font-weight:500;font-size:16px}
+.en small{display:block;color:var(--dim);font-size:12px;margin-top:3px;line-height:1.35}
+.ebar{height:3px;background:var(--line);border-radius:2px;margin-top:8px}
+.ebar i{display:block;height:100%;background:#7cc8ff;border-radius:2px}
+.ea{font-size:18px;min-width:22px;text-align:center}
+.en0{padding:24px 16px;color:var(--dim);font-size:14px;line-height:1.5}
+#etoast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000d;color:#fff;border-radius:12px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .15s;z-index:60;max-width:86vw;text-align:center}
+#etoast.on{opacity:1}
+#epgurl{width:100%;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:11px;font-size:14px}
 #more{padding:14px;text-align:center;color:var(--dim);font-size:13px}
 
 /* fullscreen mode: video on whole screen, panel is a drawer */
@@ -140,7 +167,7 @@ button{font-family:inherit}
     <video id="v2" class="vid off" autoplay playsinline muted></video>
     <div id="top">
       <button class="cb" id="back" data-it="tBack">←</button>
-      <div id="ttl"></div>
+      <div id="ttlw"><div id="ttl"></div><div id="ttl2"></div></div>
       <button class="eng" id="eng" data-it="engTitle">AUTO</button>
       <button class="cb" id="nsrc" data-it="mSrc">⇄</button>
       <button class="cb" id="favb" data-it="tFavT">☆</button>
@@ -201,6 +228,22 @@ button{font-family:inherit}
   </div>
 
   <div class="sec">
+    <h3 data-i="sEpg"></h3>
+    <input id="epgurl" data-ip="epgPh" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label class="lbl" data-i="archLbl"></label>
+    <select id="arch">
+      <option value="auto" data-i="archAuto"></option>
+      <option value="shift">shift (?utc=&amp;lutc=)</option>
+      <option value="append">append</option>
+      <option value="default">default</option>
+      <option value="flussonic">flussonic</option>
+      <option value="xc">xtream codes</option>
+    </select>
+    <small data-i="epgHint"></small>
+    <button class="btn sec2" id="epgref" data-i="epgRef"></button>
+  </div>
+
+  <div class="sec">
     <h3 data-i="sDiag"></h3>
     <button class="btn sec2" id="diagb" data-i="diagBtn"></button>
     <button class="btn sec2" id="diag2" data-i="diagStream"></button>
@@ -218,6 +261,12 @@ button{font-family:inherit}
   </div>
 </div>
 
+<div id="epg" hidden>
+  <div id="eh"><button class="ib" id="eclose">←</button><b id="etitle"></b></div>
+  <div id="edays"></div>
+  <div id="elist"></div>
+</div>
+<div id="etoast"></div>
 <input type="file" id="pfile" accept=".m3u,.m3u8,.txt,text/*,application/*" hidden>
 <div id="sheet" hidden><div id="sheetbox"></div></div>
 <div id="dlg" hidden>
@@ -254,7 +303,8 @@ const I18N = {
     mOpen:'Відкрити', mAdd:'Додати до поточних', mUp:'Вище', mDown:'Нижче', mRemove:'Прибрати з поточних', mEdit:'Змінити', mDelete:'Видалити',
     delQ:n=>`Видалити «${n}»?`, dName:'Назва', dUrl:'Посилання (URL)', cancel:'Скасувати', ok:'Зберегти', tooBig:'Не вдалося зберегти файл (завеликий)',
     mLock:'Блокування екрана', mSleep:'Таймер сну', mPip:'Картинка в картинці', mSettings:'Налаштування', off:'Вимкнути', min:'хв', sleepDone:'Таймер сну: відтворення зупинено', aFit:'Вписати', aCrop:'Обрізати по краях', aStretch:'Розтягнути', engTitle:'Рушій відтворення', tBack:'Назад', tAspect:'Формат кадру', tFavT:'Вибране',
-    mSrc:'Джерело (плейлист)', swMan:n=>`Перехід на плейлист ${n}`, rotLbl:'Перемикати плейлист автоматично кожні', rotOff:'Вимкнено', rotHint:'Той самий канал відкривається з наступного плейлиста. Одночасно відкрите лише одне з’єднання, перерва під час перемикання 1-3 с.', diagStream:'Діагностика поточного каналу', swStall:(a,b)=>`Плейлист ${a} завис, перехід на ${b}`, waitSw:'Пауза перед перемиканням...', seamLbl:'Безшовне перемикання між плейлистами: нова картинка вмикається, лише коли готова (на 1-2 с відкриваються два потоки з різних плейлистів)', retryIn:n=>`повтор через ${n} с`, blk:'заблоковано', swBlk:(a,b)=>`Плейлист ${a} заблоковано, перехід на ${b}`, autoSw:'Автоматично переходити на наступний плейлист, якщо канал заблоковано (заставка STOP)',
+    mSrc:'Джерело (плейлист)', swMan:n=>`Перехід на плейлист ${n}`, rotLbl:'Перемикати плейлист автоматично кожні', rotOff:'Вимкнено', rotHint:'Той самий канал відкривається з наступного плейлиста. Одночасно відкрите лише одне з’єднання, перерва під час перемикання 1-3 с.', diagStream:'Діагностика поточного каналу', swStall:(a,b)=>`Плейлист ${a} завис, перехід на ${b}`, waitSw:'Пауза перед перемиканням...', seamLbl:'Безшовне перемикання між плейлистами: нова картинка вмикається, лише коли готова (на 1-2 с відкриваються два потоки з різних плейлистів)', retryIn:n=>`повтор через ${n} с`,
+    mEpg:'Телепрограма', goLive:'Перейти в ефір', sEpg:'Телепрограма й архів', epgPh:'Адреса EPG (XMLTV). Порожньо = з плейлиста', archLbl:'Тип архіву', archAuto:'Автоматично', epgHint:'Телепрограма береться з поля url-tvg плейлиста або з адреси вище. Архів працює на каналах, де плейлист вказує catchup. Потрібен Android-додаток.', epgRef:'Оновити телепрограму', epgCleared:'Телепрограму буде завантажено заново', epgLoading:'Завантаження телепрограми...', epgNone:'Немає даних телепрограми для цього каналу. Перевір адресу EPG у налаштуваннях.', epgWeb:'Телепрограма працює лише в Android-додатку', noArch:'Архів для цієї передачі недоступний', blk:'заблоковано', swBlk:(a,b)=>`Плейлист ${a} заблоковано, перехід на ${b}`, autoSw:'Автоматично переходити на наступний плейлист, якщо канал заблоковано (заставка STOP)',
     loading:'Завантаження...', done:n=>`Готово. Каналів: ${n}`, bad:(l,n)=>`Недоступні плейлисти: ${l}. Каналів: ${n}`,
     noPl:'Додай хоча б один плейлист', src:n=>`джерел: ${n}`, shown:(a,b)=>`Показано ${a} з ${b}. Уточни пошук.`,
     none:'Нічого не знайдено', pl:'плейлист', fail:'Не грає', opened:'Відкрито у', extFail:'Не вдалося відкрити плеєр, граю у вбудованому'
@@ -271,7 +321,8 @@ const I18N = {
     mOpen:'Open', mAdd:'Add to current', mUp:'Move up', mDown:'Move down', mRemove:'Remove from current', mEdit:'Edit', mDelete:'Delete',
     delQ:n=>`Delete "${n}"?`, dName:'Name', dUrl:'Link (URL)', cancel:'Cancel', ok:'Save', tooBig:'Could not save the file (too large)',
     mLock:'Screen lock', mSleep:'Sleep timer', mPip:'Picture-in-picture', mSettings:'Settings', off:'Off', min:'min', sleepDone:'Sleep timer: playback stopped', aFit:'Fit', aCrop:'Crop', aStretch:'Stretch', engTitle:'Playback engine', tBack:'Back', tAspect:'Aspect ratio', tFavT:'Favorite',
-    mSrc:'Source (playlist)', swMan:n=>`Switching to playlist ${n}`, rotLbl:'Switch playlist automatically every', rotOff:'Off', rotHint:'The same channel opens from the next playlist. Only one connection is open at a time; the switch takes 1-3 s.', diagStream:'Diagnose current channel', swStall:(a,b)=>`Playlist ${a} froze, switching to ${b}`, waitSw:'Pausing before the switch...', seamLbl:'Seamless switching between playlists: the new picture appears only once it is ready (two streams from different playlists are open for 1-2 s)', retryIn:n=>`retry in ${n} s`, blk:'blocked', swBlk:(a,b)=>`Playlist ${a} blocked, switching to ${b}`, autoSw:'Automatically switch to the next playlist if a channel is blocked (STOP screen)',
+    mSrc:'Source (playlist)', swMan:n=>`Switching to playlist ${n}`, rotLbl:'Switch playlist automatically every', rotOff:'Off', rotHint:'The same channel opens from the next playlist. Only one connection is open at a time; the switch takes 1-3 s.', diagStream:'Diagnose current channel', swStall:(a,b)=>`Playlist ${a} froze, switching to ${b}`, waitSw:'Pausing before the switch...', seamLbl:'Seamless switching between playlists: the new picture appears only once it is ready (two streams from different playlists are open for 1-2 s)', retryIn:n=>`retry in ${n} s`,
+    mEpg:'TV guide', goLive:'Go live', sEpg:'TV guide and archive', epgPh:'EPG (XMLTV) address. Empty = from the playlist', archLbl:'Archive type', archAuto:'Automatic', epgHint:'The guide comes from the playlist url-tvg field or from the address above. Catch-up works on channels where the playlist declares catchup. Android app required.', epgRef:'Refresh TV guide', epgCleared:'The guide will be downloaded again', epgLoading:'Loading TV guide...', epgNone:'No guide data for this channel. Check the EPG address in settings.', epgWeb:'The TV guide works only in the Android app', noArch:'Archive is not available for this programme', blk:'blocked', swBlk:(a,b)=>`Playlist ${a} blocked, switching to ${b}`, autoSw:'Automatically switch to the next playlist if a channel is blocked (STOP screen)',
     loading:'Loading...', done:n=>`Done. Channels: ${n}`, bad:(l,n)=>`Unavailable playlists: ${l}. Channels: ${n}`,
     noPl:'Add at least one playlist', src:n=>`sources: ${n}`, shown:(a,b)=>`Showing ${a} of ${b}. Refine your search.`,
     none:'Nothing found', pl:'playlist', fail:'Not playing', opened:'Opened in', extFail:'Could not open the player, using the built-in one'
@@ -288,7 +339,8 @@ const I18N = {
     mOpen:'Öffnen', mAdd:'Zu aktuellen hinzufügen', mUp:'Nach oben', mDown:'Nach unten', mRemove:'Aus aktuellen entfernen', mEdit:'Bearbeiten', mDelete:'Löschen',
     delQ:n=>`„${n}“ löschen?`, dName:'Name', dUrl:'Link (URL)', cancel:'Abbrechen', ok:'Speichern', tooBig:'Datei konnte nicht gespeichert werden (zu groß)',
     mLock:'Bildschirmsperre', mSleep:'Ausschalttimer', mPip:'Bild-im-Bild', mSettings:'Einstellungen', off:'Aus', min:'Min.', sleepDone:'Ausschalttimer: Wiedergabe gestoppt', aFit:'Einpassen', aCrop:'Zuschneiden', aStretch:'Strecken', engTitle:'Wiedergabe-Engine', tBack:'Zurück', tAspect:'Seitenverhältnis', tFavT:'Favorit',
-    mSrc:'Quelle (Playlist)', swMan:n=>`Wechsel zu Playlist ${n}`, rotLbl:'Playlist automatisch wechseln alle', rotOff:'Aus', rotHint:'Derselbe Sender wird aus der nächsten Playlist geöffnet. Es ist immer nur eine Verbindung offen; der Wechsel dauert 1-3 s.', diagStream:'Aktuellen Sender diagnostizieren', swStall:(a,b)=>`Playlist ${a} hängt, Wechsel zu ${b}`, waitSw:'Kurze Pause vor dem Wechsel...', seamLbl:'Nahtloser Wechsel zwischen Playlists: das neue Bild erscheint erst, wenn es bereit ist (für 1-2 s sind zwei Streams aus verschiedenen Playlists offen)', retryIn:n=>`neuer Versuch in ${n} s`, blk:'gesperrt', swBlk:(a,b)=>`Playlist ${a} gesperrt, Wechsel zu ${b}`, autoSw:'Automatisch zur nächsten Playlist wechseln, wenn ein Sender gesperrt ist (STOP-Bildschirm)',
+    mSrc:'Quelle (Playlist)', swMan:n=>`Wechsel zu Playlist ${n}`, rotLbl:'Playlist automatisch wechseln alle', rotOff:'Aus', rotHint:'Derselbe Sender wird aus der nächsten Playlist geöffnet. Es ist immer nur eine Verbindung offen; der Wechsel dauert 1-3 s.', diagStream:'Aktuellen Sender diagnostizieren', swStall:(a,b)=>`Playlist ${a} hängt, Wechsel zu ${b}`, waitSw:'Kurze Pause vor dem Wechsel...', seamLbl:'Nahtloser Wechsel zwischen Playlists: das neue Bild erscheint erst, wenn es bereit ist (für 1-2 s sind zwei Streams aus verschiedenen Playlists offen)', retryIn:n=>`neuer Versuch in ${n} s`,
+    mEpg:'Programmführer', goLive:'Zum Live-Bild', sEpg:'Programmführer und Archiv', epgPh:'EPG-Adresse (XMLTV). Leer = aus der Playlist', archLbl:'Archivtyp', archAuto:'Automatisch', epgHint:'Der Programmführer kommt aus dem Feld url-tvg der Playlist oder aus der Adresse oben. Das Archiv funktioniert bei Sendern mit catchup. Android-App erforderlich.', epgRef:'Programmführer aktualisieren', epgCleared:'Der Programmführer wird neu geladen', epgLoading:'Programmführer wird geladen...', epgNone:'Keine Programmdaten für diesen Sender. EPG-Adresse in den Einstellungen prüfen.', epgWeb:'Der Programmführer funktioniert nur in der Android-App', noArch:'Für diese Sendung ist kein Archiv verfügbar', blk:'gesperrt', swBlk:(a,b)=>`Playlist ${a} gesperrt, Wechsel zu ${b}`, autoSw:'Automatisch zur nächsten Playlist wechseln, wenn ein Sender gesperrt ist (STOP-Bildschirm)',
     loading:'Wird geladen...', done:n=>`Fertig. Sender: ${n}`, bad:(l,n)=>`Nicht erreichbare Playlists: ${l}. Sender: ${n}`,
     noPl:'Füge mindestens eine Playlist hinzu', src:n=>`Quellen: ${n}`, shown:(a,b)=>`${a} von ${b} angezeigt. Suche verfeinern.`,
     none:'Nichts gefunden', pl:'Playlist', fail:'Läuft nicht', opened:'Geöffnet in', extFail:'Player konnte nicht geöffnet werden, integrierter Player wird verwendet'
@@ -305,7 +357,8 @@ const I18N = {
     mOpen:'Ouvrir', mAdd:'Ajouter aux actuelles', mUp:'Monter', mDown:'Descendre', mRemove:'Retirer des actuelles', mEdit:'Modifier', mDelete:'Supprimer',
     delQ:n=>`Supprimer « ${n} » ?`, dName:'Nom', dUrl:'Lien (URL)', cancel:'Annuler', ok:'Enregistrer', tooBig:'Impossible d’enregistrer le fichier (trop volumineux)',
     mLock:'Verrouillage de l’écran', mSleep:'Minuterie de veille', mPip:'Image dans l’image', mSettings:'Paramètres', off:'Désactivé', min:'min', sleepDone:'Minuterie : lecture arrêtée', aFit:'Ajuster', aCrop:'Rogner', aStretch:'Étirer', engTitle:'Moteur de lecture', tBack:'Retour', tAspect:'Format de l’image', tFavT:'Favori',
-    mSrc:'Source (playlist)', swMan:n=>`Passage à la playlist ${n}`, rotLbl:'Changer de playlist automatiquement toutes les', rotOff:'Désactivé', rotHint:'La même chaîne s’ouvre depuis la playlist suivante. Une seule connexion est ouverte à la fois ; le changement prend 1 à 3 s.', diagStream:'Diagnostiquer la chaîne actuelle', swStall:(a,b)=>`Playlist ${a} figée, passage à ${b}`, waitSw:'Courte pause avant le changement...', seamLbl:'Changement fluide entre playlists : la nouvelle image n’apparaît que lorsqu’elle est prête (deux flux de playlists différentes sont ouverts 1 à 2 s)', retryIn:n=>`nouvel essai dans ${n} s`, blk:'bloqué', swBlk:(a,b)=>`Playlist ${a} bloquée, passage à ${b}`, autoSw:'Passer automatiquement à la playlist suivante si la chaîne est bloquée (écran STOP)',
+    mSrc:'Source (playlist)', swMan:n=>`Passage à la playlist ${n}`, rotLbl:'Changer de playlist automatiquement toutes les', rotOff:'Désactivé', rotHint:'La même chaîne s’ouvre depuis la playlist suivante. Une seule connexion est ouverte à la fois ; le changement prend 1 à 3 s.', diagStream:'Diagnostiquer la chaîne actuelle', swStall:(a,b)=>`Playlist ${a} figée, passage à ${b}`, waitSw:'Courte pause avant le changement...', seamLbl:'Changement fluide entre playlists : la nouvelle image n’apparaît que lorsqu’elle est prête (deux flux de playlists différentes sont ouverts 1 à 2 s)', retryIn:n=>`nouvel essai dans ${n} s`,
+    mEpg:'Guide TV', goLive:'Revenir en direct', sEpg:'Guide TV et archive', epgPh:'Adresse EPG (XMLTV). Vide = depuis la playlist', archLbl:'Type d’archive', archAuto:'Automatique', epgHint:'Le guide provient du champ url-tvg de la playlist ou de l’adresse ci-dessus. L’archive fonctionne sur les chaînes avec catchup. Application Android requise.', epgRef:'Actualiser le guide TV', epgCleared:'Le guide sera retéléchargé', epgLoading:'Chargement du guide TV...', epgNone:'Aucune donnée pour cette chaîne. Vérifiez l’adresse EPG dans les paramètres.', epgWeb:'Le guide TV ne fonctionne que dans l’application Android', noArch:'Archive indisponible pour cette émission', blk:'bloqué', swBlk:(a,b)=>`Playlist ${a} bloquée, passage à ${b}`, autoSw:'Passer automatiquement à la playlist suivante si la chaîne est bloquée (écran STOP)',
     loading:'Chargement...', done:n=>`Terminé. Chaînes : ${n}`, bad:(l,n)=>`Playlists indisponibles : ${l}. Chaînes : ${n}`,
     noPl:'Ajoutez au moins une playlist', src:n=>`sources : ${n}`, shown:(a,b)=>`${a} sur ${b} affichées. Précisez la recherche.`,
     none:'Aucun résultat', pl:'playlist', fail:'Ne lit pas', opened:'Ouvert dans', extFail:'Impossible d’ouvrir le lecteur, lecture dans le lecteur intégré'
@@ -355,6 +408,7 @@ function pushOv(k) { history.pushState({k}, ''); ovStack.push(k); }
 function hideOv(k) {
   if (k === 'set') { $('set').hidden = true; $('sheet').hidden = true; $('dlg').hidden = true; }
   else if (k === 'pan') app.classList.remove('pan');
+  else if (k === 'epg') $('epg').hidden = true;
   else if (k === 'grp') {
     if (cat.startsWith('g:')) {
       cat = 'cats';
@@ -431,10 +485,28 @@ async function refreshApps() {
 }
 
 /* ---------- playlists ---------- */
+let hdrEpg = [];
+function attr(line, name) {
+  const m = line.match(new RegExp('(?:^|[\\s,])' + name + '\\s*=\\s*"([^"]*)"', 'i')) || line.match(new RegExp("(?:^|[\\s,])" + name + "\\s*=\\s*'([^']*)'", 'i'));
+  return m ? m[1] : '';
+}
+function cuOf(line, hdr) {
+  const type = attr(line, 'catchup') || attr(line, 'catchup-type') || (hdr && hdr.type) || '';
+  const days = parseInt(attr(line, 'catchup-days') || attr(line, 'timeshift') || attr(line, 'tvg-rec') || (hdr && hdr.days) || '0', 10) || 0;
+  const source = attr(line, 'catchup-source') || (hdr && hdr.source) || '';
+  return {type, days, source};
+}
+
 function parse(text, idx) {
-  let meta = null, grp = '';
+  let meta = null, grp = '', hdr = null;
   for (const line of text.split(/\r?\n/)) {
     const tt = line.trim();
+    if (tt.startsWith('#EXTM3U')) {
+      const eu = (attr(tt, 'url-tvg') || attr(tt, 'x-tvg-url') || attr(tt, 'tvg-url')).split(/[,;\s]+/).filter(u => /^https?:/i.test(u));
+      for (const u of eu) hdrEpg.push(u);
+      hdr = cuOf(tt, null);
+      continue;
+    }
     if (tt.startsWith('#EXTGRP:')) {
       const gv = tt.slice(8).trim();
       if (meta) { if (!meta.group) meta.group = gv; } else grp = gv;
@@ -444,14 +516,16 @@ function parse(text, idx) {
       const name = tt.substring(tt.lastIndexOf(',') + 1).trim();
       const logo = (tt.match(/tvg-logo="([^"]*)"/i) || [])[1] || '';
       const group = ((tt.match(/(?:group-title|tvg-group|group)\s*=\s*["']([^"']*)["']/i) || [])[1] || grp).trim();
-      meta = {name, logo, group};
+      meta = {name, logo, group, tvgId: attr(tt, 'tvg-id'), tvgName: attr(tt, 'tvg-name'), cu: cuOf(tt, hdr)};
     } else if (tt && !tt.startsWith('#') && meta && meta.name) {
       const k = norm(meta.name);
-      if (!channels.has(k)) channels.set(k, {key: k, name: meta.name, logo: meta.logo, group: meta.group, srcs: []});
+      if (!channels.has(k)) channels.set(k, {key: k, name: meta.name, logo: meta.logo, group: meta.group, tvgId: '', tvgName: '', srcs: []});
       const c = channels.get(k);
       if (!c.logo && meta.logo) c.logo = meta.logo;
       if (!c.group && meta.group) c.group = meta.group;
-      c.srcs.push({url: tt, pl: idx});
+      if (!c.tvgId && meta.tvgId) c.tvgId = meta.tvgId;
+      if (!c.tvgName && meta.tvgName) c.tvgName = meta.tvgName;
+      c.srcs.push({url: tt, pl: idx, cu: meta.cu});
       meta = null;
       grp = '';
     }
@@ -474,6 +548,8 @@ async function load(opts) {
   clearTimeout(loadT);
   const tok = ++loadTok;
   channels = new Map();
+  hdrEpg = [];
+  epgMem.clear();
   const act = activePls();
   if (!act.length) { setSt(() => t('noPl'), 'err'); renderCats(); render(); return; }
   setSt(() => t('loading'));
@@ -834,11 +910,16 @@ function step(d) {
 }
 
 /* ---------- playback ---------- */
-function attemptsFor(c) {
+function attemptsFor(c, arch) {
   const a = [];
   const now = Date.now();
   const srcs = [...c.srcs].sort((x, y) => ((blockedPl.get(x.pl) || 0) > now) - ((blockedPl.get(y.pl) || 0) > now));
-  for (const s of srcs) {
+  for (const s0 of srcs) {
+    let s = s0;
+    if (arch) {
+      if (!archOk(s0)) continue;
+      s = Object.assign({}, s0, {url: archiveUrl(s0, c, arch.start, arch.end), orig: s0});
+    }
     const canHls = /\.m3u8/i.test(s.url) && window.Hls && Hls.isSupported();
     if (eng === 'hls' && canHls) a.push({s, m: 'hls'});
     else if (eng === 'native') a.push({s, m: 'native'});
@@ -861,7 +942,7 @@ async function openExternal(c) {
   }
 }
 
-let playTok = 0, chkT = null, detT = null, curPl = -1, lastStats = null;
+let playTok = 0, chkT = null, detT = null, curPl = -1, lastStats = null, curArch = null;
 let rotMin = Number(localStorage.getItem('rot') || 0), rotT = null;
 function pickNext(c) {
   const n = c.srcs.length;
@@ -879,15 +960,15 @@ function pickNext(c) {
 }
 function startRot() {
   clearInterval(rotT);
-  if (!rotMin || (ExtPlayer && playerPref !== 'internal')) return;
+  if (!rotMin || curArch || (ExtPlayer && playerPref !== 'internal')) return;
   rotT = setInterval(() => {
-    if (v.paused) return;
+    if (v.paused || curArch) return;
     const c = channels.get(nowKey);
     if (!c) return;
     const idx = pickNext(c);
     if (idx < 0) return;
     setSt(() => t('swMan', c.srcs[idx].pl + 1));
-    play(c, 0, null, null, idx, false, 'keep');
+    play(c, 0, null, null, idx, false, 'keep', archResume());
   }, rotMin * 60000);
 }
 function fillRot() {
@@ -956,7 +1037,7 @@ function closeStream() {
   hls = null;
 }
 
-async function play(c, i, list, errs, first, isRetry, mode) {
+async function play(c, i, list, errs, first, isRetry, mode, arch) {
   if (i === 0) {
     swTok++;
     dropPending();
@@ -964,6 +1045,7 @@ async function play(c, i, list, errs, first, isRetry, mode) {
     if (!keep) playTok++;
     clearTimeout(retryT);
     if (!isRetry) retryN = 0;
+    curArch = arch || null;
     nowKey = c.key;
     markNow();
     updateNow(c);
@@ -972,10 +1054,11 @@ async function play(c, i, list, errs, first, isRetry, mode) {
     if (!keep && ExtPlayer && playerPref !== 'internal') {
       if (await openExternal(c)) return;
     }
-    list = attemptsFor(c);
+    list = attemptsFor(c, curArch);
     if (first !== undefined && first !== null) {
       const sel = c.srcs[first];
-      list = [...list.filter(a => a.s === sel), ...list.filter(a => a.s !== sel)];
+      const isSel = a => a.s === sel || a.s.orig === sel;
+      list = [...list.filter(isSel), ...list.filter(a => !isSel(a))];
     }
     list.keep = keep;
     errs = [];
@@ -1059,7 +1142,7 @@ async function play(c, i, list, errs, first, isRetry, mode) {
         const nx = c.srcs[idx].pl + 1;
         setSt(() => t(ms >= 300000 ? 'swBlk' : 'swStall', s.pl + 1, nx), 'err');
       }
-      play(c, 0, null, null, idx >= 0 ? idx : null, true);
+      play(c, 0, null, null, idx >= 0 ? idx : null, true, undefined, archResume());
       return;
     }
     let k = i + 1;
@@ -1075,6 +1158,7 @@ async function play(c, i, list, errs, first, isRetry, mode) {
   el.onerror = () => fail('err' + (el.error ? el.error.code : '?'));
   el.onended = () => {
     if (!started) return;
+    if (curArch) { over = true; play(c, 0); return; }
     if (autoSw && Date.now() - startedAt < 180000) advance('ended', 5 * 60000);
     else advance('ended', 30000);
   };
@@ -1130,6 +1214,219 @@ async function play(c, i, list, errs, first, isRetry, mode) {
   el.play().catch(() => {});
 }
 
+/* ---------- EPG and catch-up ---------- */
+const epgMem = new Map(), epgBusy = new Map();
+let epgUserUrl = localStorage.getItem('epgurl') || '';
+let archMode = localStorage.getItem('arch') || 'auto';
+let epgSel = null, toastT = null;
+const nn = s => (s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const p2 = n => String(n).padStart(2, '0');
+const hm = ts => { const d = new Date(ts * 1000); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+const dayKey = ts => { const d = new Date(ts * 1000); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
+
+function toast(x) {
+  const e = $('etoast');
+  e.textContent = x;
+  e.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => e.classList.remove('on'), 2200);
+}
+
+function epgUrls() {
+  const u = epgUserUrl.trim();
+  return u ? [u] : [...new Set(hdrEpg)];
+}
+
+function loadEpg(c) {
+  if (!ExtPlayer) return Promise.resolve(null);
+  const mem = epgMem.get(c.key);
+  if (mem && Date.now() - mem.t < 1800000) return Promise.resolve(mem.p);
+  if (epgBusy.has(c.key)) return epgBusy.get(c.key);
+  const pr = (async () => {
+    const ids = [c.tvgId].filter(Boolean);
+    const base = c.name.replace(/\s*\b(HD|FHD|UHD|4K|SD)\b\s*$/i, '');
+    const names = [...new Set([c.tvgName, c.name, base].map(nn).filter(Boolean))];
+    let progs = [];
+    for (const url of epgUrls()) {
+      try {
+        const r = await ExtPlayer.epg({url, ids, names});
+        const arr = (r && r.progs) || [];
+        if (arr.length) { progs = arr; break; }
+      } catch (e) {}
+    }
+    progs.sort((a, b) => a.s - b.s);
+    epgMem.set(c.key, {t: Date.now(), p: progs});
+    epgBusy.delete(c.key);
+    return progs;
+  })();
+  epgBusy.set(c.key, pr);
+  return pr;
+}
+
+function curProg(progs) {
+  const n = Date.now() / 1000;
+  return progs.find(p => p.s <= n && p.e > n) || null;
+}
+
+async function epgNow(c) {
+  let txt = '';
+  if (curArch) txt = '⏪ ' + hm(curArch.t0 || curArch.start) + ' ' + (curArch.title || '');
+  else {
+    const progs = await loadEpg(c);
+    if (nowKey !== c.key || curArch) return;
+    const p = progs && curProg(progs);
+    if (p) txt = hm(p.s) + ' ' + p.t;
+  }
+  $('ttl2').textContent = txt;
+}
+setInterval(() => { const c = channels.get(nowKey); if (c) epgNow(c); }, 30000);
+
+/* archive */
+function srcOf(c) { return c.srcs.find(x => x.pl === curPl) || c.srcs[0]; }
+function archOk(s) { return !!s && (archMode !== 'auto' || !!(s.cu && (s.cu.type || s.cu.days > 0))); }
+function archDays(s) { return (s && s.cu && s.cu.days) || (archMode !== 'auto' ? 7 : 3); }
+function archResume() {
+  return curArch ? {start: curArch.start + Math.floor(v.currentTime || 0), end: curArch.end, title: curArch.title, t0: curArch.t0 || curArch.start} : null;
+}
+
+function fillTpl(tpl, st, en, now) {
+  const fmt = (f, ts) => {
+    const d = new Date(ts * 1000);
+    return f.replace(/yyyy/g, d.getUTCFullYear()).replace(/MM/g, p2(d.getUTCMonth() + 1)).replace(/dd/g, p2(d.getUTCDate()))
+      .replace(/HH/g, p2(d.getUTCHours())).replace(/mm/g, p2(d.getUTCMinutes())).replace(/ss/g, p2(d.getUTCSeconds()));
+  };
+  return tpl
+    .replace(/\$?\{\(([ben])\)([^}]+)\}/g, (m, k, f) => fmt(f, k === 'b' ? st : k === 'e' ? en : now))
+    .replace(/\$?\{(start|utc|offset|end|utcend|timestamp|lutc|duration|now)\}/g, (m, k) => String(({start: st, utc: st, end: en, utcend: en, timestamp: now, lutc: now, now: now, duration: en - st, offset: now - st})[k]));
+}
+function joinQ(live, q) {
+  if (q[0] === '?' && live.includes('?')) return live + '&' + q.slice(1);
+  return live + q;
+}
+function archiveUrl(s, c, st, en) {
+  const now = Math.floor(Date.now() / 1000);
+  const live = s.url, src = (s.cu && s.cu.source) || '', dur = en - st;
+  let type = (archMode !== 'auto' ? archMode : ((s.cu && s.cu.type) || '')).toLowerCase();
+  if (type === 'fs') type = 'flussonic';
+  if (!type || type === 'timeshift') {
+    type = src ? (/^https?:/i.test(src) ? 'default' : 'append') : (/\/index\.m3u8/i.test(live) ? 'flussonic' : 'shift');
+  }
+  if (type === 'default' && src) return fillTpl(src, st, en, now);
+  if (type === 'append') return joinQ(live, fillTpl(src || '?utc=${start}&lutc=${timestamp}', st, en, now));
+  if (type === 'flussonic') {
+    let u = live.replace(/\/index\.m3u8/i, '/index-' + st + '-' + dur + '.m3u8');
+    if (u !== live) return u;
+    u = live.replace(/\/video\.m3u8/i, '/video-' + st + '-' + dur + '.m3u8');
+    if (u !== live) return u;
+    u = live.replace(/\/mpegts/i, '/archive-' + st + '-' + dur + '.ts');
+    if (u !== live) return u;
+  }
+  if (type === 'xc') {
+    const m = live.match(/^(https?:\/\/[^/]+)\/(?:live\/)?([^/]+)\/([^/]+)\/(\d+)(?:\.\w+)?(?:\?.*)?$/);
+    if (m) {
+      const d = new Date(st * 1000);
+      const f = d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()) + ':' + p2(d.getUTCHours()) + '-' + p2(d.getUTCMinutes());
+      return m[1] + '/timeshift/' + m[2] + '/' + m[3] + '/' + Math.ceil(dur / 60) + '/' + f + '/' + m[4] + '.ts';
+    }
+  }
+  return joinQ(live, src ? fillTpl(src, st, en, now) : '?utc=' + st + '&lutc=' + now);
+}
+
+/* EPG screen */
+async function openEpg() {
+  const c = channels.get(nowKey);
+  if (!c) return;
+  $('etitle').textContent = c.name;
+  $('edays').innerHTML = '';
+  $('elist').innerHTML = '';
+  $('epg').hidden = false;
+  if (!ovStack.includes('epg')) pushOv('epg');
+  const note = txt => {
+    const d = document.createElement('div');
+    d.className = 'en0';
+    d.textContent = txt;
+    $('elist').innerHTML = '';
+    $('elist').appendChild(d);
+  };
+  if (!ExtPlayer) { note(t('epgWeb')); return; }
+  note(t('epgLoading'));
+  const progs = await loadEpg(c);
+  if ($('epg').hidden || nowKey !== c.key) return;
+  if (!progs || !progs.length) { note(t('epgNone')); return; }
+  epgSel = null;
+  renderEpg(c, progs);
+}
+
+function renderEpg(c, progs) {
+  const days = [];
+  for (const p of progs) { const k = dayKey(p.s); if (!days.includes(k)) days.push(k); }
+  const today = dayKey(Date.now() / 1000);
+  if (!epgSel || !days.includes(epgSel)) epgSel = days.includes(today) ? today : days[0];
+  const tabs = $('edays');
+  tabs.innerHTML = '';
+  for (const k of days) {
+    const b = document.createElement('button');
+    b.className = 'dtab' + (k === epgSel ? ' on' : '');
+    const ts = progs.find(p => dayKey(p.s) === k).s;
+    b.textContent = new Date(ts * 1000).toLocaleDateString(lang, {weekday: 'short', day: 'numeric', month: 'long'});
+    b.onclick = () => { epgSel = k; renderEpg(c, progs); $('elist').scrollTop = 0; };
+    tabs.appendChild(b);
+  }
+  const on = tabs.querySelector('.on');
+  if (on) on.scrollIntoView({inline: 'center', block: 'nearest'});
+  const box = $('elist');
+  box.innerHTML = '';
+  const now = Date.now() / 1000;
+  const s0 = srcOf(c);
+  const okArch = c.srcs.some(archOk);
+  let nowEl = null;
+  for (const p of progs) {
+    if (dayKey(p.s) !== epgSel) continue;
+    const isNow = p.s <= now && p.e > now;
+    const past = p.e <= now;
+    const row = document.createElement('div');
+    row.className = 'er ' + (isNow ? 'now' : past ? 'past' : 'fut');
+    const tm = document.createElement('div');
+    tm.className = 'et';
+    tm.textContent = hm(p.s);
+    const en = document.createElement('div');
+    en.className = 'en';
+    const b = document.createElement('b');
+    b.textContent = p.t || '—';
+    en.appendChild(b);
+    if (p.d) { const sm = document.createElement('small'); sm.textContent = p.d; en.appendChild(sm); }
+    if (isNow) {
+      const bar = document.createElement('div');
+      bar.className = 'ebar';
+      const i = document.createElement('i');
+      i.style.width = Math.max(0, Math.min(100, Math.round((now - p.s) / (p.e - p.s) * 100))) + '%';
+      bar.appendChild(i);
+      en.appendChild(bar);
+      nowEl = row;
+    }
+    const canArch = past && okArch && p.s >= now - archDays(s0) * 86400;
+    const ea = document.createElement('div');
+    ea.className = 'ea';
+    ea.textContent = isNow ? '▶' : (canArch ? '⏪' : '');
+    row.append(tm, en, ea);
+    row.onclick = () => {
+      if (isNow) {
+        closeOv('epg');
+        if (curArch) play(c, 0);
+      } else if (past) {
+        if (canArch) {
+          closeOv('epg');
+          play(c, 0, null, null, null, false, undefined, {start: p.s, end: p.e, title: p.t, t0: p.s});
+        } else toast(t('noArch'));
+      } else toast(hm(p.s) + ' ' + (p.t || ''));
+    };
+    box.appendChild(row);
+  }
+  if (nowEl) setTimeout(() => nowEl.scrollIntoView({block: 'center'}), 0);
+}
+$('ttl2').onclick = openEpg;
+$('eclose').onclick = () => closeOv('epg');
+
 /* ---------- player controls ---------- */
 let uiT = null;
 function showUi() {
@@ -1144,7 +1441,7 @@ stage.addEventListener('click', e => {
   if (!e.target.closest('#adj, #adjb')) $('adj').classList.remove('open');
   if (swiped) { swiped = false; return; }
   if (locked) { showUi(); return; }
-  if (e.target.closest('button, #adj, #seek')) { showUi(); return; }
+  if (e.target.closest('button, #adj, #seek, #ttl2')) { showUi(); return; }
   if (app.classList.contains('pan')) { closeOv('pan'); return; }
   if (stage.classList.contains('ui')) { stage.classList.remove('ui'); clearTimeout(uiT); }
   else showUi();
@@ -1301,7 +1598,9 @@ const ASP = [['contain', 'aFit'], ['cover', 'aCrop'], ['fill', 'aStretch']];
 
 function updateNow(c) {
   $('ttl').textContent = c.name;
+  $('ttl2').textContent = '';
   $('favb').textContent = favs.has(c.key) ? '★' : '☆';
+  epgNow(c);
 }
 
 function toggleFav(c) {
@@ -1390,7 +1689,7 @@ function srcMenu() {
   const act = activePls();
   openSheet(c.srcs.map((s, idx) => [
     (blockedPl.get(s.pl) > Date.now() ? '⛔ ' : '') + t('pl') + ' ' + (s.pl + 1) + (act[s.pl] ? ' · ' + act[s.pl].name : ''),
-    () => play(c, 0, null, null, idx, false, 'keep')
+    () => play(c, 0, null, null, idx, false, 'keep', archResume())
   ]));
 }
 
@@ -1400,7 +1699,7 @@ function nextSrc() {
   let idx = c.srcs.findIndex(x => x.pl > curPl);
   if (idx < 0) idx = 0;
   setSt(() => t('swMan', c.srcs[idx].pl + 1));
-  play(c, 0, null, null, idx, false, 'keep');
+  play(c, 0, null, null, idx, false, 'keep', archResume());
 }
 $('nsrc').onclick = nextSrc;
 
@@ -1418,7 +1717,7 @@ async function streamDiag() {
 $('diag2').onclick = streamDiag;
 
 function moreMenu() {
-  const items = [[t('mSrc'), srcMenu], [t('mLock'), () => setLock(true)], [t('mSleep'), sleepMenu]];
+  const items = [[t('mEpg'), openEpg], ...(curArch ? [[t('goLive'), () => play(channels.get(nowKey), 0)]] : []), [t('mSrc'), srcMenu], [t('mLock'), () => setLock(true)], [t('mSleep'), sleepMenu]];
   if (ExtPlayer || document.pictureInPictureEnabled) items.push([t('mPip'), enterPip]);
   items.push([t('mSettings'), openSettings]);
   openSheet(items);
@@ -1443,6 +1742,17 @@ applyLang();
 updateFs();
 $('eng').textContent = engName[eng];
 $('rot').onchange = e => { rotMin = Number(e.target.value); localStorage.setItem('rot', String(rotMin)); startRot(); };
+$('epgurl').value = epgUserUrl;
+$('epgurl').onchange = e => { epgUserUrl = e.target.value.trim(); localStorage.setItem('epgurl', epgUserUrl); epgMem.clear(); const c = channels.get(nowKey); if (c) epgNow(c); };
+$('arch').value = archMode;
+$('arch').onchange = e => { archMode = e.target.value; localStorage.setItem('arch', archMode); };
+$('epgref').onclick = async () => {
+  try { if (ExtPlayer) await ExtPlayer.epgClear(); } catch (e) {}
+  epgMem.clear();
+  hud(t('epgCleared'));
+  const c = channels.get(nowKey);
+  if (c) epgNow(c);
+};
 $('seam').checked = seamOn;
 $('seam').onchange = e => { seamOn = e.target.checked; localStorage.setItem('seam', seamOn ? '1' : '0'); };
 $('autosw').checked = autoSw;
