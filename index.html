@@ -100,6 +100,7 @@ button{font-family:inherit}
 .ptx b{display:block;font-weight:500;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ptx span{display:block;font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pm{border:0;background:none;font-size:20px}
+.lbl{display:block;margin:16px 0 6px;font-size:14px}
 .chk{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:14px;line-height:1.35}
 .chk input{margin-top:2px;width:20px;height:20px;accent-color:var(--acc);flex:none}
 #more{padding:14px;text-align:center;color:var(--dim);font-size:13px}
@@ -134,6 +135,7 @@ button{font-family:inherit}
       <button class="cb" id="back" data-it="tBack">←</button>
       <div id="ttl"></div>
       <button class="eng" id="eng" data-it="engTitle">AUTO</button>
+      <button class="cb" id="nsrc" data-it="mSrc">⇄</button>
       <button class="cb" id="favb" data-it="tFavT">☆</button>
       <button class="cb" id="more">⋮</button>
     </div>
@@ -184,12 +186,16 @@ button{font-family:inherit}
     <select id="player"></select>
     <small id="phint"></small>
     <label class="chk"><input type="checkbox" id="autosw"><span data-i="autoSw"></span></label>
+    <label class="lbl" data-i="rotLbl"></label>
+    <select id="rot"></select>
+    <small data-i="rotHint"></small>
     <button class="btn sec2" id="prefresh" data-i="pRefresh"></button>
   </div>
 
   <div class="sec">
     <h3 data-i="sDiag"></h3>
     <button class="btn sec2" id="diagb" data-i="diagBtn"></button>
+    <button class="btn sec2" id="diag2" data-i="diagStream"></button>
     <pre id="diag"></pre>
   </div>
 
@@ -239,7 +245,7 @@ const I18N = {
     mOpen:'Відкрити', mAdd:'Додати до поточних', mUp:'Вище', mDown:'Нижче', mRemove:'Прибрати з поточних', mEdit:'Змінити', mDelete:'Видалити',
     delQ:n=>`Видалити «${n}»?`, dName:'Назва', dUrl:'Посилання (URL)', cancel:'Скасувати', ok:'Зберегти', tooBig:'Не вдалося зберегти файл (завеликий)',
     mLock:'Блокування екрана', mSleep:'Таймер сну', mPip:'Картинка в картинці', mSettings:'Налаштування', off:'Вимкнути', min:'хв', sleepDone:'Таймер сну: відтворення зупинено', aFit:'Вписати', aCrop:'Обрізати по краях', aStretch:'Розтягнути', engTitle:'Рушій відтворення', tBack:'Назад', tAspect:'Формат кадру', tFavT:'Вибране',
-    mSrc:'Джерело (плейлист)', blk:'заблоковано', swBlk:(a,b)=>`Плейлист ${a} заблоковано, перехід на ${b}`, autoSw:'Автоматично переходити на наступний плейлист, якщо канал заблоковано (заставка STOP)',
+    mSrc:'Джерело (плейлист)', swMan:n=>`Перехід на плейлист ${n}`, rotLbl:'Перемикати плейлист автоматично кожні', rotOff:'Вимкнено', rotHint:'Той самий канал відкривається з наступного плейлиста. Одночасно відкрите лише одне з’єднання, перерва під час перемикання 1-3 с.', diagStream:'Діагностика поточного каналу', blk:'заблоковано', swBlk:(a,b)=>`Плейлист ${a} заблоковано, перехід на ${b}`, autoSw:'Автоматично переходити на наступний плейлист, якщо канал заблоковано (заставка STOP)',
     loading:'Завантаження...', done:n=>`Готово. Каналів: ${n}`, bad:(l,n)=>`Недоступні плейлисти: ${l}. Каналів: ${n}`,
     noPl:'Додай хоча б один плейлист', src:n=>`джерел: ${n}`, shown:(a,b)=>`Показано ${a} з ${b}. Уточни пошук.`,
     none:'Нічого не знайдено', pl:'плейлист', fail:'Не грає', opened:'Відкрито у', extFail:'Не вдалося відкрити плеєр, граю у вбудованому'
@@ -256,7 +262,7 @@ const I18N = {
     mOpen:'Open', mAdd:'Add to current', mUp:'Move up', mDown:'Move down', mRemove:'Remove from current', mEdit:'Edit', mDelete:'Delete',
     delQ:n=>`Delete "${n}"?`, dName:'Name', dUrl:'Link (URL)', cancel:'Cancel', ok:'Save', tooBig:'Could not save the file (too large)',
     mLock:'Screen lock', mSleep:'Sleep timer', mPip:'Picture-in-picture', mSettings:'Settings', off:'Off', min:'min', sleepDone:'Sleep timer: playback stopped', aFit:'Fit', aCrop:'Crop', aStretch:'Stretch', engTitle:'Playback engine', tBack:'Back', tAspect:'Aspect ratio', tFavT:'Favorite',
-    mSrc:'Source (playlist)', blk:'blocked', swBlk:(a,b)=>`Playlist ${a} blocked, switching to ${b}`, autoSw:'Automatically switch to the next playlist if a channel is blocked (STOP screen)',
+    mSrc:'Source (playlist)', swMan:n=>`Switching to playlist ${n}`, rotLbl:'Switch playlist automatically every', rotOff:'Off', rotHint:'The same channel opens from the next playlist. Only one connection is open at a time; the switch takes 1-3 s.', diagStream:'Diagnose current channel', blk:'blocked', swBlk:(a,b)=>`Playlist ${a} blocked, switching to ${b}`, autoSw:'Automatically switch to the next playlist if a channel is blocked (STOP screen)',
     loading:'Loading...', done:n=>`Done. Channels: ${n}`, bad:(l,n)=>`Unavailable playlists: ${l}. Channels: ${n}`,
     noPl:'Add at least one playlist', src:n=>`sources: ${n}`, shown:(a,b)=>`Showing ${a} of ${b}. Refine your search.`,
     none:'Nothing found', pl:'playlist', fail:'Not playing', opened:'Opened in', extFail:'Could not open the player, using the built-in one'
@@ -273,7 +279,7 @@ const I18N = {
     mOpen:'Öffnen', mAdd:'Zu aktuellen hinzufügen', mUp:'Nach oben', mDown:'Nach unten', mRemove:'Aus aktuellen entfernen', mEdit:'Bearbeiten', mDelete:'Löschen',
     delQ:n=>`„${n}“ löschen?`, dName:'Name', dUrl:'Link (URL)', cancel:'Abbrechen', ok:'Speichern', tooBig:'Datei konnte nicht gespeichert werden (zu groß)',
     mLock:'Bildschirmsperre', mSleep:'Ausschalttimer', mPip:'Bild-im-Bild', mSettings:'Einstellungen', off:'Aus', min:'Min.', sleepDone:'Ausschalttimer: Wiedergabe gestoppt', aFit:'Einpassen', aCrop:'Zuschneiden', aStretch:'Strecken', engTitle:'Wiedergabe-Engine', tBack:'Zurück', tAspect:'Seitenverhältnis', tFavT:'Favorit',
-    mSrc:'Quelle (Playlist)', blk:'gesperrt', swBlk:(a,b)=>`Playlist ${a} gesperrt, Wechsel zu ${b}`, autoSw:'Automatisch zur nächsten Playlist wechseln, wenn ein Sender gesperrt ist (STOP-Bildschirm)',
+    mSrc:'Quelle (Playlist)', swMan:n=>`Wechsel zu Playlist ${n}`, rotLbl:'Playlist automatisch wechseln alle', rotOff:'Aus', rotHint:'Derselbe Sender wird aus der nächsten Playlist geöffnet. Es ist immer nur eine Verbindung offen; der Wechsel dauert 1-3 s.', diagStream:'Aktuellen Sender diagnostizieren', blk:'gesperrt', swBlk:(a,b)=>`Playlist ${a} gesperrt, Wechsel zu ${b}`, autoSw:'Automatisch zur nächsten Playlist wechseln, wenn ein Sender gesperrt ist (STOP-Bildschirm)',
     loading:'Wird geladen...', done:n=>`Fertig. Sender: ${n}`, bad:(l,n)=>`Nicht erreichbare Playlists: ${l}. Sender: ${n}`,
     noPl:'Füge mindestens eine Playlist hinzu', src:n=>`Quellen: ${n}`, shown:(a,b)=>`${a} von ${b} angezeigt. Suche verfeinern.`,
     none:'Nichts gefunden', pl:'Playlist', fail:'Läuft nicht', opened:'Geöffnet in', extFail:'Player konnte nicht geöffnet werden, integrierter Player wird verwendet'
@@ -290,7 +296,7 @@ const I18N = {
     mOpen:'Ouvrir', mAdd:'Ajouter aux actuelles', mUp:'Monter', mDown:'Descendre', mRemove:'Retirer des actuelles', mEdit:'Modifier', mDelete:'Supprimer',
     delQ:n=>`Supprimer « ${n} » ?`, dName:'Nom', dUrl:'Lien (URL)', cancel:'Annuler', ok:'Enregistrer', tooBig:'Impossible d’enregistrer le fichier (trop volumineux)',
     mLock:'Verrouillage de l’écran', mSleep:'Minuterie de veille', mPip:'Image dans l’image', mSettings:'Paramètres', off:'Désactivé', min:'min', sleepDone:'Minuterie : lecture arrêtée', aFit:'Ajuster', aCrop:'Rogner', aStretch:'Étirer', engTitle:'Moteur de lecture', tBack:'Retour', tAspect:'Format de l’image', tFavT:'Favori',
-    mSrc:'Source (playlist)', blk:'bloqué', swBlk:(a,b)=>`Playlist ${a} bloquée, passage à ${b}`, autoSw:'Passer automatiquement à la playlist suivante si la chaîne est bloquée (écran STOP)',
+    mSrc:'Source (playlist)', swMan:n=>`Passage à la playlist ${n}`, rotLbl:'Changer de playlist automatiquement toutes les', rotOff:'Désactivé', rotHint:'La même chaîne s’ouvre depuis la playlist suivante. Une seule connexion est ouverte à la fois ; le changement prend 1 à 3 s.', diagStream:'Diagnostiquer la chaîne actuelle', blk:'bloqué', swBlk:(a,b)=>`Playlist ${a} bloquée, passage à ${b}`, autoSw:'Passer automatiquement à la playlist suivante si la chaîne est bloquée (écran STOP)',
     loading:'Chargement...', done:n=>`Terminé. Chaînes : ${n}`, bad:(l,n)=>`Playlists indisponibles : ${l}. Chaînes : ${n}`,
     noPl:'Ajoutez au moins une playlist', src:n=>`sources : ${n}`, shown:(a,b)=>`${a} sur ${b} affichées. Précisez la recherche.`,
     none:'Aucun résultat', pl:'playlist', fail:'Ne lit pas', opened:'Ouvert dans', extFail:'Impossible d’ouvrir le lecteur, lecture dans le lecteur intégré'
@@ -378,6 +384,7 @@ function applyLang() {
   $('phint').textContent = ExtPlayer ? t('pHintApp') : t('pHintWeb');
   $('lang').value = lang;
   fillPlayers();
+  fillRot();
   $('st').textContent = lastSt.fn();
   renderCats();
   render();
@@ -826,7 +833,8 @@ function attemptsFor(c) {
     const canHls = /\.m3u8/i.test(s.url) && window.Hls && Hls.isSupported();
     if (eng === 'hls' && canHls) a.push({s, m: 'hls'});
     else if (eng === 'native') a.push({s, m: 'native'});
-    else { a.push({s, m: 'native'}); if (canHls) a.push({s, m: 'hls'}); }
+    else if (canHls) { a.push({s, m: 'hls'}); a.push({s, m: 'native'}); }
+    else a.push({s, m: 'native'});
   }
   return a;
 }
@@ -844,7 +852,63 @@ async function openExternal(c) {
   }
 }
 
-let playTok = 0, chkT = null;
+let playTok = 0, chkT = null, detT = null, curPl = -1, lastStats = null;
+let rotMin = Number(localStorage.getItem('rot') || 0), rotT = null;
+function pickNext(c) {
+  const n = c.srcs.length;
+  if (n < 2) return -1;
+  const start = Math.max(0, c.srcs.findIndex(x => x.pl > curPl));
+  const now = Date.now();
+  for (let k = 0; k < n; k++) {
+    const idx = (start + k) % n;
+    const s = c.srcs[idx];
+    if (s.pl === curPl) continue;
+    if ((blockedPl.get(s.pl) || 0) > now) continue;
+    return idx;
+  }
+  return -1;
+}
+function startRot() {
+  clearInterval(rotT);
+  if (!rotMin || (ExtPlayer && playerPref !== 'internal')) return;
+  rotT = setInterval(() => {
+    if (v.paused) return;
+    const c = channels.get(nowKey);
+    if (!c) return;
+    const idx = pickNext(c);
+    if (idx < 0) return;
+    setSt(() => t('swMan', c.srcs[idx].pl + 1));
+    play(c, 0, null, null, idx);
+  }, rotMin * 60000);
+}
+function fillRot() {
+  const sel = $('rot');
+  sel.innerHTML = '';
+  for (const m of [0, 1, 2, 3, 5, 10]) {
+    const o = document.createElement('option');
+    o.value = m;
+    o.textContent = m ? m + ' ' + t('min') : t('rotOff');
+    sel.appendChild(o);
+  }
+  sel.value = String(rotMin);
+}
+const cvs = document.createElement('canvas');
+cvs.width = 64; cvs.height = 36;
+const cctx = cvs.getContext('2d', {willReadFrequently: true});
+function frameStats() {
+  try {
+    cctx.drawImage(v, 0, 0, 64, 36);
+    const d = cctx.getImageData(0, 0, 64, 36).data;
+    let red = 0, dark = 0;
+    const n = 64 * 36;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      if (r > 170 && g < 80 && b < 80) red++;
+      if (r + g + b < 150) dark++;
+    }
+    return {red: red / n, dark: dark / n};
+  } catch (e) { return null; }
+}
 let autoSw = localStorage.getItem('autosw') !== '0';
 const blockedPl = new Map();
 
@@ -855,6 +919,7 @@ async function play(c, i, list, errs, first) {
     markNow();
     updateNow(c);
     showUi();
+    startRot();
     if (ExtPlayer && playerPref !== 'internal') {
       if (await openExternal(c)) return;
     }
@@ -867,11 +932,13 @@ async function play(c, i, list, errs, first) {
   }
   const tok = playTok;
   clearTimeout(chkT);
+  clearInterval(detT);
   if (i >= list.length) {
     setSt(() => t('fail') + ': ' + c.name + ' [' + errs.slice(-3).join('; ') + ']', 'err');
     return;
   }
   const {s, m} = list[i];
+  curPl = s.pl;
   $('eng').textContent = eng === 'auto' ? 'AUTO · ' + m : engName[eng];
   setSt(() => c.name + ' · ' + t('pl') + ' ' + (s.pl + 1) + ' · ' + m);
   if (hls) { hls.destroy(); hls = null; }
@@ -889,7 +956,8 @@ async function play(c, i, list, errs, first) {
   const blocked = why => {
     if (tok !== playTok) return;
     clearTimeout(chkT);
-    if (why === 'short') blockedPl.set(s.pl, Date.now() + 5 * 60000);
+    clearInterval(detT);
+    blockedPl.set(s.pl, Date.now() + 5 * 60000);
     errs.push('п' + (s.pl + 1) + ' ' + t('blk'));
     let k = i + 1;
     while (k < list.length && list[k].s === s) k++;
@@ -906,6 +974,17 @@ async function play(c, i, list, errs, first) {
     clearTimeout(timer);
     setSt(() => c.name + ' · ' + t('pl') + ' ' + (s.pl + 1), 'ok');
     showUi();
+    clearInterval(detT);
+    let hits = 0, nulls = 0;
+    detT = setInterval(() => {
+      if (tok !== playTok) { clearInterval(detT); return; }
+      if (!autoSw || v.paused || v.readyState < 2) return;
+      const st = frameStats();
+      if (!st) { if (++nulls > 2) clearInterval(detT); return; }
+      lastStats = st;
+      if (st.red > 0.025 && st.red < 0.4 && st.dark > 0.35) hits++; else hits = 0;
+      if (hits >= 4) { clearInterval(detT); blocked('stop'); }
+    }, 1000);
     clearTimeout(chkT);
     chkT = setTimeout(() => {
       if (!autoSw || tok !== playTok) return;
@@ -913,7 +992,7 @@ async function play(c, i, list, errs, first) {
       if (isFinite(d) && d > 0 && d < 180) blocked('short');
     }, 2500);
   };
-  timer = setTimeout(() => fail('timeout'), 9000);
+  timer = setTimeout(() => fail('timeout'), 7000);
   if (m === 'hls') {
     hls = new Hls();
     hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(d.details); });
@@ -1186,6 +1265,29 @@ function srcMenu() {
   ]));
 }
 
+function nextSrc() {
+  const c = channels.get(nowKey);
+  if (!c || c.srcs.length < 2) return;
+  let idx = c.srcs.findIndex(x => x.pl > curPl);
+  if (idx < 0) idx = 0;
+  setSt(() => t('swMan', c.srcs[idx].pl + 1));
+  play(c, 0, null, null, idx);
+}
+$('nsrc').onclick = nextSrc;
+
+async function streamDiag() {
+  const d = $('diag');
+  const c = channels.get(nowKey);
+  if (!c) { d.textContent = '—'; return; }
+  const s = c.srcs.find(x => x.pl === curPl) || c.srcs[0];
+  let out = c.name + '\npl=' + (s.pl + 1) + ' eng=' + eng + '\nvideo=' + v.videoWidth + 'x' + v.videoHeight + ' dur=' + v.duration + '\nstats=' + JSON.stringify(lastStats) + '\n' + s.url.replace(/(token|key|pass\w*)=[^&]+/ig, '$1=***') + '\n---\n';
+  d.textContent = out + '...';
+  try { out += (await fetchText(s.url)).split(/\r?\n/).slice(0, 14).map(l => l.slice(0, 160)).join('\n'); }
+  catch (e) { out += String(e); }
+  d.textContent = out;
+}
+$('diag2').onclick = streamDiag;
+
 function moreMenu() {
   const items = [[t('mSrc'), srcMenu], [t('mLock'), () => setLock(true)], [t('mSleep'), sleepMenu]];
   if (ExtPlayer || document.pictureInPictureEnabled) items.push([t('mPip'), enterPip]);
@@ -1211,6 +1313,7 @@ $('back').onclick = () => {
 applyLang();
 updateFs();
 $('eng').textContent = engName[eng];
+$('rot').onchange = e => { rotMin = Number(e.target.value); localStorage.setItem('rot', String(rotMin)); startRot(); };
 $('autosw').checked = autoSw;
 $('autosw').onchange = e => { autoSw = e.target.checked; localStorage.setItem('autosw', autoSw ? '1' : '0'); };
 tickTl();
