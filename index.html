@@ -18,11 +18,6 @@ video{display:block;width:100%;max-height:38vh;background:#000}
 .ib.on{background:var(--acc);border-color:var(--acc)}
 #tools{display:flex;gap:8px;padding:10px 12px}
 #q{flex:1;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font-size:15px;min-width:0}
-#cfg{display:none;padding:0 12px 10px}
-#cfg.open{display:block}
-#cfg textarea{width:100%;min-height:130px;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px;font-size:13px}
-#cfg small{color:var(--dim);display:block;margin:4px 0 8px}
-#go{background:var(--acc);border:0;color:#fff;border-radius:10px;padding:11px 16px;font-size:15px;width:100%}
 .ch{display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--line)}
 .ch:active{background:var(--card)}
 .ch.now{background:#14233f}
@@ -33,27 +28,62 @@ video{display:block;width:100%;max-height:38vh;background:#000}
 .fv{background:none;border:0;font-size:22px;color:var(--dim);padding:6px}
 .fv.on{color:#ffc83d}
 #more{padding:14px;text-align:center;color:var(--dim);font-size:13px}
+
+#set{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+#set[hidden]{display:none}
+#sh{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg)}
+#sh b{font-size:18px}
+.sec{padding:14px;border-bottom:1px solid var(--line)}
+.sec h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+.sec select,.sec textarea{width:100%;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:11px;font-size:15px}
+.sec textarea{min-height:130px;font-size:13px}
+.sec small{display:block;color:var(--dim);margin:8px 0 10px;font-size:12px;line-height:1.4}
+.btn{background:var(--acc);border:0;color:#fff;border-radius:10px;padding:11px 16px;font-size:15px;width:100%}
+.btn.sec2{background:var(--card);border:1px solid var(--line);margin-top:8px}
 </style>
 </head>
 <body>
 <div id="top">
   <video id="v" controls autoplay playsinline></video>
   <div id="bar">
-    <div id="st">Додай плейлисти</div>
-    <button class="ib" id="fs" title="На весь екран">⛶</button>
+    <div id="st"></div>
+    <button class="ib" id="fs" data-it="tFs">⛶</button>
   </div>
 </div>
 <div id="tools">
-  <input id="q" placeholder="Пошук каналу" autocomplete="off">
-  <button class="ib" id="fvb" title="Вибране">★</button>
-  <button class="ib" id="cfgb" title="Плейлисти">⚙</button>
-</div>
-<div id="cfg">
-  <textarea id="urls" placeholder="По одному посиланню в рядку. Порядок = пріоритет."></textarea>
-  <small>Перше посилання головне. Якщо канал не грає, автоматично береться той самий канал (за назвою) з наступного плейлиста.</small>
-  <button id="go">Зберегти й завантажити</button>
+  <input id="q" data-ip="search" autocomplete="off">
+  <button class="ib" id="fvb" data-it="tFav">★</button>
+  <button class="ib" id="cfgb" data-it="tSet">⚙</button>
 </div>
 <div id="list"></div>
+
+<div id="set" hidden>
+  <div id="sh"><b data-i="sTitle"></b><button class="ib" id="sclose" data-it="close">✕</button></div>
+
+  <div class="sec">
+    <h3 data-i="sPl"></h3>
+    <textarea id="urls" data-ip="plPh"></textarea>
+    <small data-i="plHint"></small>
+    <button class="btn" id="go" data-i="save"></button>
+  </div>
+
+  <div class="sec">
+    <h3 data-i="sPlayer"></h3>
+    <select id="player"></select>
+    <small id="phint"></small>
+    <button class="btn sec2" id="prefresh" data-i="pRefresh"></button>
+  </div>
+
+  <div class="sec">
+    <h3 data-i="sLang"></h3>
+    <select id="lang">
+      <option value="uk">Українська</option>
+      <option value="en">English</option>
+      <option value="de">Deutsch</option>
+      <option value="fr">Français</option>
+    </select>
+  </div>
+</div>
 
 <script src="hls.min.js"></script>
 <script>
@@ -63,38 +93,152 @@ if(!window.Hls){document.write('<script src="https://cdn.jsdelivr.net/npm/hls.js
 const $ = id => document.getElementById(id);
 const norm = s => s.toLowerCase().replace(/\s+/g, ' ').trim();
 const LIMIT = 400;
+
+/* ---------- translations ---------- */
+const I18N = {
+  uk: {
+    hint0:'Додай плейлисти', search:'Пошук каналу', tFs:'На весь екран', tFav:'Вибране', tSet:'Налаштування', close:'Закрити',
+    sTitle:'Налаштування', sPl:'Плейлисти', plPh:'По одному посиланню в рядку',
+    plHint:'Перше посилання головне. Якщо канал не грає, береться той самий канал (за назвою) з наступного плейлиста.',
+    save:'Зберегти й завантажити', sPlayer:'Відеоплеєр', pInt:'Вбудований плеєр', pChooser:'Системний вибір (щоразу питати)',
+    pHintApp:'Канал відкриється у вибраному додатку з першого плейлиста. Автоперемикання на резервні плейлисти працює лише у вбудованому плеєрі.',
+    pHintWeb:'Вибір зовнішнього плеєра працює лише в Android-додатку.', pRefresh:'Оновити список додатків', sLang:'Мова',
+    loading:'Завантаження...', done:n=>`Готово. Каналів: ${n}`, bad:(l,n)=>`Недоступні плейлисти: ${l}. Каналів: ${n}`,
+    noPl:'Додай хоча б один плейлист', src:n=>`джерел: ${n}`, shown:(a,b)=>`Показано ${a} з ${b}. Уточни пошук.`,
+    none:'Нічого не знайдено', pl:'плейлист', fail:'Не грає', opened:'Відкрито у', extFail:'Не вдалося відкрити плеєр, граю у вбудованому'
+  },
+  en: {
+    hint0:'Add playlists', search:'Search channel', tFs:'Fullscreen', tFav:'Favorites', tSet:'Settings', close:'Close',
+    sTitle:'Settings', sPl:'Playlists', plPh:'One link per line',
+    plHint:'The first link has top priority. If a channel fails, the same channel (by name) is taken from the next playlist.',
+    save:'Save and load', sPlayer:'Video player', pInt:'Built-in player', pChooser:'System chooser (ask each time)',
+    pHintApp:'The channel opens in the selected app from the first playlist. Automatic fallback to other playlists works only in the built-in player.',
+    pHintWeb:'Choosing an external player works only in the Android app.', pRefresh:'Refresh app list', sLang:'Language',
+    loading:'Loading...', done:n=>`Done. Channels: ${n}`, bad:(l,n)=>`Unavailable playlists: ${l}. Channels: ${n}`,
+    noPl:'Add at least one playlist', src:n=>`sources: ${n}`, shown:(a,b)=>`Showing ${a} of ${b}. Refine your search.`,
+    none:'Nothing found', pl:'playlist', fail:'Not playing', opened:'Opened in', extFail:'Could not open the player, using the built-in one'
+  },
+  de: {
+    hint0:'Playlists hinzufügen', search:'Sender suchen', tFs:'Vollbild', tFav:'Favoriten', tSet:'Einstellungen', close:'Schließen',
+    sTitle:'Einstellungen', sPl:'Playlists', plPh:'Ein Link pro Zeile',
+    plHint:'Der erste Link hat Vorrang. Läuft ein Sender nicht, wird derselbe Sender (nach Name) aus der nächsten Playlist genommen.',
+    save:'Speichern und laden', sPlayer:'Videoplayer', pInt:'Integrierter Player', pChooser:'Systemauswahl (jedes Mal fragen)',
+    pHintApp:'Der Sender wird aus der ersten Playlist in der gewählten App geöffnet. Der automatische Wechsel zu anderen Playlists funktioniert nur im integrierten Player.',
+    pHintWeb:'Die Wahl eines externen Players funktioniert nur in der Android-App.', pRefresh:'App-Liste aktualisieren', sLang:'Sprache',
+    loading:'Wird geladen...', done:n=>`Fertig. Sender: ${n}`, bad:(l,n)=>`Nicht erreichbare Playlists: ${l}. Sender: ${n}`,
+    noPl:'Füge mindestens eine Playlist hinzu', src:n=>`Quellen: ${n}`, shown:(a,b)=>`${a} von ${b} angezeigt. Suche verfeinern.`,
+    none:'Nichts gefunden', pl:'Playlist', fail:'Läuft nicht', opened:'Geöffnet in', extFail:'Player konnte nicht geöffnet werden, integrierter Player wird verwendet'
+  },
+  fr: {
+    hint0:'Ajoutez des playlists', search:'Rechercher une chaîne', tFs:'Plein écran', tFav:'Favoris', tSet:'Paramètres', close:'Fermer',
+    sTitle:'Paramètres', sPl:'Playlists', plPh:'Un lien par ligne',
+    plHint:'Le premier lien est prioritaire. Si une chaîne ne marche pas, la même chaîne (par nom) est prise dans la playlist suivante.',
+    save:'Enregistrer et charger', sPlayer:'Lecteur vidéo', pInt:'Lecteur intégré', pChooser:'Choix du système (demander à chaque fois)',
+    pHintApp:'La chaîne s’ouvre dans l’application choisie depuis la première playlist. Le basculement automatique vers les autres playlists ne fonctionne que dans le lecteur intégré.',
+    pHintWeb:'Le choix d’un lecteur externe ne fonctionne que dans l’application Android.', pRefresh:'Actualiser la liste des applications', sLang:'Langue',
+    loading:'Chargement...', done:n=>`Terminé. Chaînes : ${n}`, bad:(l,n)=>`Playlists indisponibles : ${l}. Chaînes : ${n}`,
+    noPl:'Ajoutez au moins une playlist', src:n=>`sources : ${n}`, shown:(a,b)=>`${a} sur ${b} affichées. Précisez la recherche.`,
+    none:'Aucun résultat', pl:'playlist', fail:'Ne lit pas', opened:'Ouvert dans', extFail:'Impossible d’ouvrir le lecteur, lecture dans le lecteur intégré'
+  }
+};
+
+let lang = localStorage.getItem('lang');
+if (!I18N[lang]) {
+  const n = (navigator.language || 'uk').slice(0, 2).toLowerCase();
+  lang = I18N[n] ? n : 'uk';
+}
+const t = (k, ...a) => {
+  const v = I18N[lang][k] !== undefined ? I18N[lang][k] : I18N.uk[k];
+  return typeof v === 'function' ? v(...a) : v;
+};
+
+/* ---------- state ---------- */
 let channels = new Map();
 let favs = new Set(safeJSON(localStorage.getItem('favs')) || []);
 let onlyFav = false;
 let hls = null;
 let nowKey = null;
+let lastSt = {fn: () => t('hint0'), cls: ''};
+let apps = [];
+let playerPref = localStorage.getItem('player') || 'internal';
+
+const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+let ExtPlayer = null;
+if (NATIVE) {
+  try { ExtPlayer = (Capacitor.Plugins && Capacitor.Plugins.ExtPlayer) || Capacitor.registerPlugin('ExtPlayer'); } catch (e) {}
+}
 
 function safeJSON(s){ try { return JSON.parse(s); } catch(e){ return null; } }
 
+function setSt(fn, cls) {
+  lastSt = {fn, cls: cls || ''};
+  const s = $('st');
+  s.textContent = fn();
+  s.className = cls || '';
+}
+
+/* ---------- language ---------- */
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i]').forEach(e => { e.textContent = t(e.dataset.i); });
+  document.querySelectorAll('[data-ip]').forEach(e => { e.placeholder = t(e.dataset.ip); });
+  document.querySelectorAll('[data-it]').forEach(e => { e.title = t(e.dataset.it); });
+  $('phint').textContent = ExtPlayer ? t('pHintApp') : t('pHintWeb');
+  $('lang').value = lang;
+  fillPlayers();
+  $('st').textContent = lastSt.fn();
+  render();
+}
+
+/* ---------- external players ---------- */
+function fillPlayers() {
+  const sel = $('player');
+  sel.innerHTML = '';
+  const add = (v, label) => {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = label;
+    sel.appendChild(o);
+  };
+  add('internal', t('pInt'));
+  if (ExtPlayer) {
+    add('chooser', t('pChooser'));
+    for (const a of apps) add(a.pkg, a.name);
+  }
+  if (![...sel.options].some(o => o.value === playerPref)) playerPref = 'internal';
+  sel.value = playerPref;
+  sel.disabled = !ExtPlayer;
+  $('prefresh').style.display = ExtPlayer ? '' : 'none';
+}
+
+async function refreshApps() {
+  if (!ExtPlayer) return;
+  try {
+    const r = await ExtPlayer.list();
+    apps = (r && r.apps) || [];
+  } catch (e) { apps = []; }
+  fillPlayers();
+}
+
+/* ---------- playlists ---------- */
 function parse(text, idx) {
   let meta = null;
   for (const line of text.split(/\r?\n/)) {
-    const t = line.trim();
-    if (t.startsWith('#EXTINF')) {
-      const name = t.substring(t.lastIndexOf(',') + 1).trim();
-      const logo = (t.match(/tvg-logo="([^"]*)"/i) || [])[1] || '';
-      const group = (t.match(/group-title="([^"]*)"/i) || [])[1] || '';
+    const tt = line.trim();
+    if (tt.startsWith('#EXTINF')) {
+      const name = tt.substring(tt.lastIndexOf(',') + 1).trim();
+      const logo = (tt.match(/tvg-logo="([^"]*)"/i) || [])[1] || '';
+      const group = (tt.match(/group-title="([^"]*)"/i) || [])[1] || '';
       meta = {name, logo, group};
-    } else if (t && !t.startsWith('#') && meta && meta.name) {
+    } else if (tt && !tt.startsWith('#') && meta && meta.name) {
       const k = norm(meta.name);
       if (!channels.has(k)) channels.set(k, {key: k, name: meta.name, logo: meta.logo, group: meta.group, srcs: []});
       const c = channels.get(k);
       if (!c.logo && meta.logo) c.logo = meta.logo;
-      c.srcs.push({url: t, pl: idx});
+      c.srcs.push({url: tt, pl: idx});
       meta = null;
     }
   }
-}
-
-function setSt(msg, cls) {
-  const s = $('st');
-  s.textContent = msg;
-  s.className = cls || '';
 }
 
 async function fetchText(url) {
@@ -111,19 +255,21 @@ async function load() {
   channels = new Map();
   const urls = $('urls').value.split('\n').map(s => s.trim()).filter(Boolean);
   localStorage.setItem('urls', urls.join('\n'));
-  if (!urls.length) { setSt('Додай хоча б один плейлист', 'err'); render(); return; }
-  setSt('Завантаження...');
+  if (!urls.length) { setSt(() => t('noPl'), 'err'); render(); return; }
+  setSt(() => t('loading'));
   const bad = [];
   for (let i = 0; i < urls.length; i++) {
     try { parse(await fetchText(urls[i]), i); }
     catch (e) { bad.push(i + 1); }
   }
-  if (bad.length) setSt('Недоступні плейлисти: ' + bad.join(', ') + '. Каналів: ' + channels.size, 'err');
-  else setSt('Готово. Каналів: ' + channels.size, 'ok');
-  if (channels.size) $('cfg').classList.remove('open');
+  const n = channels.size;
+  if (bad.length) setSt(() => t('bad', bad.join(', '), n), 'err');
+  else setSt(() => t('done', n), 'ok');
+  if (n) closeSettings();
   render();
 }
 
+/* ---------- list ---------- */
 function render() {
   const q = norm($('q').value);
   const box = $('list');
@@ -148,7 +294,7 @@ function render() {
     const b = document.createElement('b');
     b.textContent = c.name;
     const sp = document.createElement('span');
-    sp.textContent = (c.group ? c.group + ' · ' : '') + 'джерел: ' + c.srcs.length;
+    sp.textContent = (c.group ? c.group + ' · ' : '') + t('src', c.srcs.length);
     nm.append(b, sp);
     const fv = document.createElement('button');
     fv.className = 'fv' + (favs.has(c.key) ? ' on' : '');
@@ -166,17 +312,18 @@ function render() {
   if (total > shown) {
     const m = document.createElement('div');
     m.id = 'more';
-    m.textContent = 'Показано ' + shown + ' з ' + total + '. Уточни пошук.';
+    m.textContent = t('shown', shown, total);
     box.appendChild(m);
   }
   if (!total && channels.size) {
     const m = document.createElement('div');
     m.id = 'more';
-    m.textContent = 'Нічого не знайдено';
+    m.textContent = t('none');
     box.appendChild(m);
   }
 }
 
+/* ---------- playback ---------- */
 function attemptsFor(c) {
   const a = [];
   for (const s of c.srcs) {
@@ -186,14 +333,35 @@ function attemptsFor(c) {
   return a;
 }
 
-function play(c, i, list, errs) {
-  if (i === 0) { nowKey = c.key; render(); list = attemptsFor(c); errs = []; }
+async function openExternal(c) {
+  const pkg = playerPref === 'chooser' ? '' : playerPref;
+  const label = playerPref === 'chooser' ? '' : ((apps.find(a => a.pkg === playerPref) || {}).name || playerPref);
+  try {
+    await ExtPlayer.open({url: c.srcs[0].url, pkg, title: c.name});
+    setSt(() => c.name + (label ? ' · ' + t('opened') + ' ' + label : ''), 'ok');
+    return true;
+  } catch (e) {
+    setSt(() => t('extFail'), 'err');
+    return false;
+  }
+}
+
+async function play(c, i, list, errs) {
+  if (i === 0) {
+    nowKey = c.key;
+    render();
+    if (ExtPlayer && playerPref !== 'internal') {
+      if (await openExternal(c)) return;
+    }
+    list = attemptsFor(c);
+    errs = [];
+  }
   if (i >= list.length) {
-    setSt('Не грає: ' + c.name + ' [' + errs.slice(-3).join('; ') + ']', 'err');
+    setSt(() => t('fail') + ': ' + c.name + ' [' + errs.slice(-3).join('; ') + ']', 'err');
     return;
   }
   const {s, m} = list[i];
-  setSt(c.name + ' · плейлист ' + (s.pl + 1) + ' · ' + m);
+  setSt(() => c.name + ' · ' + t('pl') + ' ' + (s.pl + 1) + ' · ' + m);
   const v = $('v');
   if (hls) { hls.destroy(); hls = null; }
   v.removeAttribute('src');
@@ -207,7 +375,11 @@ function play(c, i, list, errs) {
     play(c, i + 1, list, errs);
   };
   v.onerror = () => fail('err' + (v.error ? v.error.code : '?'));
-  v.onplaying = () => { done = true; clearTimeout(timer); setSt(c.name + ' · плейлист ' + (s.pl + 1), 'ok'); };
+  v.onplaying = () => {
+    done = true;
+    clearTimeout(timer);
+    setSt(() => c.name + ' · ' + t('pl') + ' ' + (s.pl + 1), 'ok');
+  };
   timer = setTimeout(() => fail('timeout'), 9000);
   if (m === 'hls') {
     hls = new Hls();
@@ -220,9 +392,27 @@ function play(c, i, list, errs) {
   v.play().catch(() => {});
 }
 
+/* ---------- settings ---------- */
+function openSettings() {
+  $('set').hidden = false;
+  refreshApps();
+}
+function closeSettings() { $('set').hidden = true; }
+
 $('go').onclick = load;
 $('q').oninput = render;
-$('cfgb').onclick = () => $('cfg').classList.toggle('open');
+$('cfgb').onclick = openSettings;
+$('sclose').onclick = closeSettings;
+$('prefresh').onclick = refreshApps;
+$('player').onchange = e => {
+  playerPref = e.target.value;
+  localStorage.setItem('player', playerPref);
+};
+$('lang').onchange = e => {
+  lang = e.target.value;
+  localStorage.setItem('lang', lang);
+  applyLang();
+};
 $('fvb').onclick = () => { onlyFav = !onlyFav; $('fvb').classList.toggle('on', onlyFav); render(); };
 $('fs').onclick = async () => {
   const v = $('v');
@@ -236,8 +426,11 @@ document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement && screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
 });
 
+/* ---------- start ---------- */
+applyLang();
 $('urls').value = localStorage.getItem('urls') || '';
-if ($('urls').value) load(); else $('cfg').classList.add('open');
+if (ExtPlayer) refreshApps();
+if ($('urls').value) load(); else openSettings();
 </script>
 </body>
 </html>
