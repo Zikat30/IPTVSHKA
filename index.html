@@ -32,10 +32,14 @@ button{font-family:inherit}
 #q{flex:1;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font-size:15px;min-width:0}
 .ib{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:8px 12px;font-size:16px}
 #pclose{display:none}
-#cats{display:flex;gap:8px;overflow-x:auto;padding:0 12px 10px;flex:none;scrollbar-width:none}
-#cats::-webkit-scrollbar{display:none}
-.chip{flex:none;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:18px;padding:7px 14px;font-size:14px;white-space:nowrap}
-.chip.on{background:var(--acc);border-color:var(--acc)}
+#cats{display:flex;flex:none;border-bottom:1px solid var(--line)}
+.tab{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:var(--dim);padding:12px 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.tab.on{color:var(--txt);border-bottom-color:#4db3ff}
+.gr{padding:14px 16px;border-bottom:1px solid var(--line)}
+.gr:active{background:var(--card)}
+.gr b{display:block;font-size:17px;font-weight:500}
+.gr span{color:var(--dim);font-size:14px}
+.gb{display:flex;align-items:center;position:sticky;top:0;z-index:2;background:#0f1522;border-bottom:1px solid var(--line);padding:13px 14px;font-size:16px}
 #list{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding-bottom:env(safe-area-inset-bottom)}
 .ch{display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--line)}
 .ch:active{background:var(--card)}
@@ -152,7 +156,8 @@ const app = $('app'), stage = $('stage'), v = $('v');
 const I18N = {
   uk: {
     hint0:'Додай плейлисти', search:'Пошук каналу', tSet:'Налаштування', tPrev:'Попередній канал', tNext:'Наступний канал', tList:'Канали', tAdj:'Звук і яскравість', close:'Закрити',
-    all:'Усі', favs:'Вибране', other:'Інші',
+    all:'Усі', favs:'Вибране', other:'Інші', allCh:'Усі канали', cats:'Категорії',
+    chn:n=>{ const m=n%10, h=n%100; const w=(m===1&&h!==11)?'канал':((m>=2&&m<=4&&(h<12||h>14))?'канали':'каналів'); return `${n} ${w}`; },
     sTitle:'Налаштування', sPl:'Плейлисти', plPh:'По одному посиланню в рядку',
     plHint:'Перше посилання головне. Якщо канал не грає, береться той самий канал (за назвою) з наступного плейлиста.',
     save:'Зберегти й завантажити', sPlayer:'Відеоплеєр', pInt:'Вбудований плеєр (з категоріями й списком)', pChooser:'Зовнішній: системний вибір',
@@ -164,7 +169,7 @@ const I18N = {
   },
   en: {
     hint0:'Add playlists', search:'Search channel', tSet:'Settings', tPrev:'Previous channel', tNext:'Next channel', tList:'Channels', tAdj:'Volume and brightness', close:'Close',
-    all:'All', favs:'Favorites', other:'Other',
+    all:'All', favs:'Favorites', other:'Other', allCh:'All channels', cats:'Categories', chn:n=>`${n} channels`,
     sTitle:'Settings', sPl:'Playlists', plPh:'One link per line',
     plHint:'The first link has top priority. If a channel fails, the same channel (by name) is taken from the next playlist.',
     save:'Save and load', sPlayer:'Video player', pInt:'Built-in player (with categories and list)', pChooser:'External: system chooser',
@@ -176,7 +181,7 @@ const I18N = {
   },
   de: {
     hint0:'Playlists hinzufügen', search:'Sender suchen', tSet:'Einstellungen', tPrev:'Vorheriger Sender', tNext:'Nächster Sender', tList:'Sender', tAdj:'Lautstärke und Helligkeit', close:'Schließen',
-    all:'Alle', favs:'Favoriten', other:'Sonstige',
+    all:'Alle', favs:'Favoriten', other:'Sonstige', allCh:'Alle Sender', cats:'Kategorien', chn:n=>`${n} Sender`,
     sTitle:'Einstellungen', sPl:'Playlists', plPh:'Ein Link pro Zeile',
     plHint:'Der erste Link hat Vorrang. Läuft ein Sender nicht, wird derselbe Sender (nach Name) aus der nächsten Playlist genommen.',
     save:'Speichern und laden', sPlayer:'Videoplayer', pInt:'Integrierter Player (mit Kategorien und Liste)', pChooser:'Extern: Systemauswahl',
@@ -188,7 +193,7 @@ const I18N = {
   },
   fr: {
     hint0:'Ajoutez des playlists', search:'Rechercher une chaîne', tSet:'Paramètres', tPrev:'Chaîne précédente', tNext:'Chaîne suivante', tList:'Chaînes', tAdj:'Volume et luminosité', close:'Fermer',
-    all:'Toutes', favs:'Favoris', other:'Autres',
+    all:'Toutes', favs:'Favoris', other:'Autres', allCh:'Toutes les chaînes', cats:'Catégories', chn:n=>`${n} chaînes`,
     sTitle:'Paramètres', sPl:'Playlists', plPh:'Un lien par ligne',
     plHint:'Le premier lien est prioritaire. Si une chaîne ne marche pas, la même chaîne (par nom) est prise dans la playlist suivante.',
     save:'Enregistrer et charger', sPlayer:'Lecteur vidéo', pInt:'Lecteur intégré (avec catégories et liste)', pChooser:'Externe : choix du système',
@@ -216,7 +221,7 @@ let channels = new Map();
 let visible = [];
 let gOrder = new Map();
 let favs = new Set(safeJSON(localStorage.getItem('favs')) || []);
-let cat = localStorage.getItem('cat') || 'all';
+let cat = localStorage.getItem('cat') || 'cats';
 let hls = null;
 let nowKey = null;
 let lastSt = {fn: () => t('hint0'), cls: ''};
@@ -238,10 +243,20 @@ function setSt(fn, cls) {
 
 /* ---------- history-aware overlays (Android back button) ---------- */
 const ovStack = [];
+let skipPop = 0;
 function pushOv(k) { history.pushState({k}, ''); ovStack.push(k); }
 function hideOv(k) {
   if (k === 'set') $('set').hidden = true;
   else if (k === 'pan') app.classList.remove('pan');
+  else if (k === 'grp') {
+    if (cat.startsWith('g:')) {
+      cat = 'cats';
+      localStorage.setItem('cat', cat);
+      renderCats();
+      render();
+      $('list').scrollTop = 0;
+    }
+  }
   else if (k === 'fs') { fsManual = false; try { document.exitFullscreen && document.fullscreenElement && document.exitFullscreen(); } catch (e) {} updateFs(); }
 }
 function closeOv(k) {
@@ -250,7 +265,14 @@ function closeOv(k) {
   if (i >= 0) ovStack.splice(i, 1);
   hideOv(k);
 }
+function dropOv(k) {
+  const i = ovStack.lastIndexOf(k);
+  if (i < 0) return;
+  if (i === ovStack.length - 1) { ovStack.pop(); skipPop++; history.back(); }
+  else ovStack.splice(i, 1);
+}
 window.addEventListener('popstate', () => {
+  if (skipPop > 0) { skipPop--; return; }
   const k = ovStack.pop();
   if (k) hideOv(k);
 });
@@ -355,36 +377,46 @@ async function load() {
 /* ---------- categories ---------- */
 const groupOf = c => c.group || t('other');
 
+function tabClick(key) {
+  if (key.startsWith('g:')) {
+    if (!ovStack.includes('grp')) pushOv('grp');
+  } else {
+    dropOv('grp');
+  }
+  cat = key;
+  localStorage.setItem('cat', cat);
+  renderCats();
+  render();
+  $('list').scrollTop = 0;
+}
+
 function renderCats() {
   const box = $('cats');
   box.innerHTML = '';
   const groups = [...new Set([...channels.values()].map(groupOf))];
   gOrder = new Map(groups.map((g, i) => [g, i]));
-  const items = [['all', t('all')], ['favs', '★ ' + t('favs')], ...groups.map(g => ['g:' + g, g])];
-  if (!items.some(i => i[0] === cat)) cat = 'all';
-  for (const [key, label] of items) {
+  if (cat.startsWith('g:') && !gOrder.has(cat.slice(2))) cat = 'cats';
+  const tabs = [['favs', '★ ' + t('favs')], ['all', t('allCh')], ['cats', t('cats')]];
+  for (const [key, label] of tabs) {
     const b = document.createElement('button');
-    b.className = 'chip' + (key === cat ? ' on' : '');
+    const active = key === cat || (key === 'cats' && cat.startsWith('g:'));
+    b.className = 'tab' + (active ? ' on' : '');
     b.textContent = label;
-    b.onclick = () => {
-      cat = key;
-      localStorage.setItem('cat', cat);
-      renderCats();
-      render();
-      $('list').scrollTop = 0;
-    };
+    b.onclick = () => tabClick(key);
     box.appendChild(b);
   }
-  const on = box.querySelector('.on');
-  if (on) on.scrollIntoView({inline: 'center', block: 'nearest'});
 }
 
 /* ---------- channel list ---------- */
-function matches(c, q) {
-  if (cat === 'favs' && !favs.has(c.key)) return false;
-  if (cat.startsWith('g:') && groupOf(c) !== cat.slice(2)) return false;
+function matches(c, q, mode) {
+  if (mode === 'favs' && !favs.has(c.key)) return false;
+  if (mode.startsWith('g:') && groupOf(c) !== mode.slice(2)) return false;
   if (q && !c.key.includes(q)) return false;
   return true;
+}
+
+function sortVisible() {
+  visible.sort((a, b) => (gOrder.has(groupOf(a)) ? gOrder.get(groupOf(a)) : 9999) - (gOrder.has(groupOf(b)) ? gOrder.get(groupOf(b)) : 9999));
 }
 
 let rows = [], rendered = 0;
@@ -434,7 +466,13 @@ function renderChunk(minIdx) {
   const frag = document.createDocumentFragment();
   for (; rendered < end; rendered++) {
     const r = rows[rendered];
-    if (r.h !== undefined) {
+    if (r.back !== undefined) {
+      const bk = document.createElement('div');
+      bk.className = 'gb';
+      bk.textContent = '← ' + r.back + ' · ' + r.n;
+      bk.onclick = () => closeOv('grp');
+      frag.appendChild(bk);
+    } else if (r.h !== undefined) {
       const h = document.createElement('div');
       h.className = 'gh';
       h.textContent = r.h + ' · ' + r.n;
@@ -450,20 +488,45 @@ function render() {
   const q = norm($('q').value);
   const box = $('list');
   box.innerHTML = '';
-  visible = [];
-  for (const c of channels.values()) if (matches(c, q)) visible.push(c);
-  visible.sort((a, b) => (gOrder.has(groupOf(a)) ? gOrder.get(groupOf(a)) : 9999) - (gOrder.has(groupOf(b)) ? gOrder.get(groupOf(b)) : 9999));
-  const counts = new Map();
-  for (const c of visible) counts.set(groupOf(c), (counts.get(groupOf(c)) || 0) + 1);
   rows = [];
-  const showHead = !cat.startsWith('g:');
+  rendered = 0;
+  const counts = new Map();
+  for (const c of channels.values()) counts.set(groupOf(c), (counts.get(groupOf(c)) || 0) + 1);
+
+  if (cat === 'cats' && !q) {
+    const frag = document.createDocumentFragment();
+    for (const [g, n] of [...counts].sort((a, b) => gOrder.get(a[0]) - gOrder.get(b[0]))) {
+      const d = document.createElement('div');
+      d.className = 'gr';
+      const b = document.createElement('b');
+      b.textContent = g;
+      const sp = document.createElement('span');
+      sp.textContent = t('chn', n);
+      d.append(b, sp);
+      d.onclick = () => tabClick('g:' + g);
+      frag.appendChild(d);
+    }
+    box.appendChild(frag);
+    if (!visible.length) { visible = [...channels.values()]; sortVisible(); }
+    return;
+  }
+
+  const mode = cat === 'cats' ? 'all' : cat;
+  visible = [];
+  for (const c of channels.values()) if (matches(c, q, mode)) visible.push(c);
+  sortVisible();
+  const inGroup = mode.startsWith('g:');
+  if (inGroup) rows.push({back: mode.slice(2), n: visible.length});
   let lastG = null;
   for (const c of visible) {
     const g = groupOf(c);
-    if (showHead && g !== lastG) { rows.push({h: g, n: counts.get(g)}); lastG = g; }
+    if (!inGroup && g !== lastG) {
+      const same = visible.filter(x => groupOf(x) === g).length;
+      rows.push({h: g, n: same});
+      lastG = g;
+    }
     rows.push({c});
   }
-  rendered = 0;
   renderChunk();
   if (!visible.length && channels.size) {
     const m = document.createElement('div');
