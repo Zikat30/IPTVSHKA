@@ -18,6 +18,8 @@ button{font-family:inherit}
 #stage{position:relative;flex:none;width:100%;aspect-ratio:16/9;max-height:40vh;background:#000;overflow:hidden}
 .vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .vid.off{opacity:0;pointer-events:none}
+html.exo,html.exo body,html.exo #app{background:transparent!important}
+html.exo #stage{background:transparent}
 video.vid::-webkit-media-controls,video.vid::-webkit-media-controls-start-playback-button{display:none!important}
 #st:not(.err){display:none}
 #st{position:absolute;left:0;right:0;top:56px;padding:4px 14px;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;z-index:2;pointer-events:none;word-break:break-word;transition:opacity .2s}
@@ -503,8 +505,8 @@ function cuOf(line, hdr) {
   return {type, days, source};
 }
 
-function parse(text, idx) {
-  let meta = null, grp = '', hdr = null;
+function parse(text, idx, base) {
+  let meta = null, grp = '', hdr = null, added = 0;
   for (const line of text.split(/\r?\n/)) {
     const tt = line.trim();
     if (tt.startsWith('#EXTM3U')) {
@@ -531,21 +533,63 @@ function parse(text, idx) {
       if (!c.group && meta.group) c.group = meta.group;
       if (!c.tvgId && meta.tvgId) c.tvgId = meta.tvgId;
       if (!c.tvgName && meta.tvgName) c.tvgName = meta.tvgName;
-      c.srcs.push({url: tt, pl: idx, cu: meta.cu});
+      let u = tt;
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(u) && base) { try { u = new URL(u, base).href; } catch (e) {} }
+      c.srcs.push({url: u, pl: idx, cu: meta.cu});
+      added++;
       meta = null;
       grp = '';
     }
   }
+  return added;
+}
+function addCh(name, url, group, idx) {
+  const k = ckey(name) || norm(name);
+  if (!channels.has(k)) channels.set(k, {key: k, name, logo: '', group: group || '', tvgId: '', tvgName: '', srcs: []});
+  channels.get(k).srcs.push({url, pl: idx, cu: {type: '', days: 0, source: ''}});
+}
+function parseFallback(text, idx, p) {
+  if (/#EXT-X-(STREAM-INF|TARGETDURATION|MEDIA-SEQUENCE|PLAYLIST-TYPE)/.test(text) && p.url) {
+    addCh(p.name, p.url, '', idx);
+    return 1;
+  }
+  let n = 0;
+  for (const line of text.split(/\r?\n/)) {
+    const u = line.trim();
+    if (/^(https?|rtmp|rtsp|udp):\/\//i.test(u)) { n++; addCh((p.name || 'Канал') + ' ' + n, u, p.name, idx); }
+  }
+  return n;
 }
 
-async function fetchText(url) {
+const UAS = ['VLC/3.0.20 LibVLC/3.0.20', 'okhttp/4.12.0', 'Lavf/60.3.100', 'IPTV Smarters Pro', 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'];
+async function fetchPlain(url) {
   const ctl = new AbortController();
   const tm = setTimeout(() => ctl.abort(), 20000);
   try {
     const r = await fetch(url, {signal: ctl.signal});
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    return await r.text();
+    const x = await r.text();
+    if (!x || !x.trim()) throw new Error('empty');
+    return x;
   } finally { clearTimeout(tm); }
+}
+async function fetchText(url) {
+  let last;
+  try { return await fetchPlain(url); } catch (e) { last = e; }
+  const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+  if (H) {
+    for (const ua of UAS) {
+      try {
+        const r = await H.get({url, headers: {'User-Agent': ua, 'Accept': '*/*'}, responseType: 'text', connectTimeout: 15000, readTimeout: 25000});
+        if (r.status >= 200 && r.status < 300) {
+          const d = typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
+          if (d && d.trim()) return d;
+          last = new Error('empty');
+        } else last = new Error('HTTP ' + r.status);
+      } catch (e) { last = e; }
+    }
+  }
+  throw last || new Error('fetch');
 }
 
 let loadT = null, loadTok = 0;
@@ -582,21 +626,24 @@ async function load(opts) {
   const act = activePls();
   if (!act.length) { setSt(() => t('noPl'), 'err'); renderCats(); render(); return; }
   setSt(() => t('loading'));
-  const bad = [];
+  const bad = [], errMsg = {};
   for (let i = 0; i < act.length; i++) {
     const p = act[i];
     try {
       const text = p.type === 'file' ? (localStorage.getItem('plf_' + p.id) || '') : await fetchText(p.url);
       if (tok !== loadTok) return;
       if (!text) throw new Error('empty');
-      parse(text, i);
+      let got = parse(text, i, p.type === 'url' ? p.url : '');
+      if (!got) got = parseFallback(text, i, p);
+      if (!got) throw new Error('no channels');
     } catch (e) {
       if (tok !== loadTok) return;
       bad.push(p.name);
+      errMsg[p.id] = String((e && e.message) || e).slice(0, 40);
     }
   }
   plStat = {};
-  act.forEach((p, i) => { plStat[p.id] = {n: 0, bad: bad.includes(p.name)}; });
+  act.forEach((p, i) => { plStat[p.id] = {n: 0, bad: bad.includes(p.name), err: errMsg[p.id] || ''}; });
   for (const c of channels.values()) for (const sr of c.srcs) { const q = act[sr.pl]; if (q) plStat[q.id].n++; }
   mergeAlt();
   renderPls();
@@ -671,7 +718,7 @@ function plRow(p, num) {
   tx.className = 'ptx';
   const b = document.createElement('b');
   const st = plStat[p.id];
-  b.textContent = (num ? num + '. ' : '') + p.name + (st && num ? (st.bad ? ' · ⚠' : ' · ' + st.n) : '');
+  b.textContent = (num ? num + '. ' : '') + p.name + (st && num ? (st.bad ? ' · ⚠ ' + (st.err || '') : ' · ' + st.n) : '');
   const s = document.createElement('span');
   s.textContent = p.type === 'file' ? t('fileTag') : p.url;
   tx.append(b, s);
@@ -794,7 +841,10 @@ function renderCats() {
 function matches(c, q, mode) {
   if (mode === 'favs' && !favs.has(c.key)) return false;
   if (mode.startsWith('g:') && groupOf(c) !== mode.slice(2)) return false;
-  if (q && !c.key.includes(q)) return false;
+  if (q) {
+    const qk = ckey(q);
+    if (!(c.name.toLowerCase().includes(q) || (qk && c.key.includes(qk)))) return false;
+  }
   return true;
 }
 
@@ -956,6 +1006,7 @@ function attemptsFor(c, arch) {
       s = Object.assign({}, s0, {url: archiveUrl(s0, c, arch.start, arch.end), orig: s0});
     }
     const canHls = /\.m3u8/i.test(s.url) && window.Hls && Hls.isSupported();
+    if (ExtPlayer && !exoDead && !arch && (eng === 'exo' || eng === 'auto')) a.push({s, m: 'exo'});
     if (eng === 'hls' && canHls) a.push({s, m: 'hls'});
     else if (eng === 'native') a.push({s, m: 'native'});
     else if (canHls) { a.push({s, m: 'hls'}); a.push({s, m: 'native'}); }
@@ -1015,7 +1066,7 @@ function startRot(reset) {
     if (Date.now() < rotNext) { paintEng(); return; }
     rotNext = Date.now() + rotMin * 60000;
     const c = channels.get(nowKey);
-    if (!c || v.paused) { paintEng(); return; }
+    if (!c || isPaused()) { paintEng(); return; }
     const idx = pickNext(c);
     if (idx < 0) { toast(c.srcs.length < 2 ? 'Цього каналу немає в інших плейлистах' : 'Інші плейлисти тимчасово недоступні'); paintEng(); return; }
     play(c, 0, null, null, idx, false, 'keep', archResume());
@@ -1076,8 +1127,33 @@ function wipe(el, h) {
   el.load();
 }
 function dropPending() {
-  if (pending) { wipe(pending.el, pending.h); pending = null; }
+  if (pending) {
+    if (pending.exo !== undefined) { try { ExtPlayer.exoDrop({slot: pending.exo}).catch(() => {}); } catch (e) {} }
+    else wipe(pending.el, pending.h);
+    pending = null;
+  }
 }
+let exoUsed = false, exoOn = false, exoSlot = 0, exoCb = null, exoPaused = false, exoDead = false, exoKeep = false, exoRectKey = '';
+const isPaused = () => exoOn ? exoPaused : v.paused;
+try { if (ExtPlayer && ExtPlayer.addListener) ExtPlayer.addListener('exo', ev => { if (exoCb) exoCb(ev); }); } catch (e) {}
+function exoKill(restore) {
+  if (!exoOn) return;
+  exoOn = false;
+  exoPaused = false;
+  try { ExtPlayer.exoStop().catch(() => {}); } catch (e) {}
+  if (restore) v.classList.remove('off');
+}
+function exoPushRect(force) {
+  if (!ExtPlayer || !exoUsed) return;
+  const r = stage.getBoundingClientRect();
+  const d = window.devicePixelRatio || 1;
+  const o = {x: Math.round(r.left * d), y: Math.round(r.top * d), w: Math.round(r.width * d), h: Math.round(r.height * d), mode: aspI};
+  const key = [o.x, o.y, o.w, o.h, o.mode].join();
+  if (!force && key === exoRectKey) return;
+  exoRectKey = key;
+  ExtPlayer.exoRect(o).catch(() => {});
+}
+setInterval(() => exoPushRect(false), 250);
 const frz = $('frz');
 let frzT = null;
 function freezeOn() {
@@ -1100,6 +1176,7 @@ function closeStream() {
   dropPending();
   if (wasPlaying) holdUntil = Date.now() + HOLD_MS;
   wasPlaying = false;
+  if (!exoKeep) exoKill(true);
   wipe(v, hls);
   hls = null;
 }
@@ -1156,6 +1233,7 @@ async function play(c, i, list, errs, first, isRetry, mode, arch) {
   const overlap = seamOn && wasPlaying && s.pl !== curPl;
   const el = overlap ? (v === vids[0] ? vids[1] : vids[0]) : v;
   let h = null;
+  const prevExoCb = exoCb;
   let started = false, over = false, startedAt = 0, timer = null, ext = false;
   const abort = () => tok !== playTok || (!started && stok !== swTok);
 
@@ -1163,7 +1241,9 @@ async function play(c, i, list, errs, first, isRetry, mode, arch) {
     curPl = s.pl;
     setEngLabel(m, s.pl);
     setSt(() => c.name + ' · ' + t('pl') + ' ' + (s.pl + 1) + ' · ' + m);
+    exoKeep = m === 'exo';
     closeStream();
+    exoKeep = false;
     const wait = holdUntil - Date.now();
     if (wait > 0) {
       await sleep(wait);
@@ -1180,6 +1260,7 @@ async function play(c, i, list, errs, first, isRetry, mode, arch) {
     const old = v, oldH = hls;
     clearInterval(detT);
     clearInterval(stallT);
+    exoKill(false);
     el.classList.remove('off');
     old.classList.add('off');
     wipe(old, oldH);
@@ -1200,7 +1281,11 @@ async function play(c, i, list, errs, first, isRetry, mode, arch) {
     clearTimeout(timer);
     clearTimeout(chkT);
     if (started) { clearInterval(detT); clearInterval(stallT); }
-    if (!started && overlap) { wipe(el, h); pending = null; }
+    if (!started && overlap) {
+      if (m === 'exo') { exoCb = prevExoCb; try { ExtPlayer.exoDrop({slot: 1 - exoSlot}).catch(() => {}); } catch (e) {} }
+      else wipe(el, h);
+      pending = null;
+    }
     if (ms) blockedPl.set(s.pl, Date.now() + ms);
     errs.push('п' + (s.pl + 1) + ' ' + m + ' ' + why);
     if (started) {
@@ -1221,6 +1306,77 @@ async function play(c, i, list, errs, first, isRetry, mode, arch) {
     play(c, k, list, errs);
   };
   const fail = why => advance(why, started ? 60000 : 0);
+
+  if (m === 'exo') {
+    const slot = overlap && exoOn ? 1 - exoSlot : exoSlot;
+    exoUsed = true;
+    if (overlap) pending = {exo: slot};
+    exoCb = ev => {
+      if (ev.slot !== slot || over || abort()) return;
+      if (ev.ev === 'error') { fail('exo ' + (ev.msg || '')); return; }
+      if (ev.ev === 'ended') {
+        if (!started) return;
+        if (autoSw && Date.now() - startedAt < 180000) advance('ended', 5 * 60000);
+        else advance('ended', 30000);
+        return;
+      }
+      if (ev.ev !== 'playing' || started) return;
+      started = true;
+      startedAt = Date.now();
+      wasPlaying = true;
+      retryN = 0;
+      clearTimeout(timer);
+      clearInterval(detT);
+      clearInterval(stallT);
+      const webWas = !exoOn;
+      ExtPlayer.exoShow({slot}).catch(() => {}).then(() => {
+        if (webWas && exoOn && exoSlot === slot) { v.classList.add('off'); wipe(v, hls); hls = null; }
+      });
+      exoOn = true;
+      exoSlot = slot;
+      exoPaused = false;
+      pending = null;
+      curPl = s.pl;
+      setEngLabel(m, s.pl);
+      $('pp').textContent = '⏸';
+      tickTl();
+      freezeOff();
+      setSt(() => c.name + ' · ' + t('pl') + ' ' + (s.pl + 1), 'ok');
+      showUi();
+      let hits = 0, nulls = 0;
+      detT = setInterval(async () => {
+        if (tok !== playTok || over) { clearInterval(detT); return; }
+        if (!autoSw || exoPaused) return;
+        let st = null;
+        try { st = await ExtPlayer.exoFrame({slot}); } catch (e) {}
+        if (over || tok !== playTok) return;
+        if (!st || st.ok === false) { if (++nulls > 8) clearInterval(detT); return; }
+        nulls = 0;
+        lastStats = st;
+        if (st.red > 0.025 && st.red < 0.4 && st.dark > 0.35 && st.diff < 4) hits++; else hits = 0;
+        if (hits >= 4) { clearInterval(detT); advance('stop', 5 * 60000); }
+      }, 1000);
+      let lastP = -1, lastMove = Date.now();
+      stallT = setInterval(async () => {
+        if (tok !== playTok || over) { clearInterval(stallT); return; }
+        let r = null;
+        try { r = await ExtPlayer.exoStatus({slot}); } catch (e) {}
+        if (!r || over || tok !== playTok) return;
+        const now = Date.now();
+        if (exoPaused || document.hidden) { lastMove = now; lastP = r.pos; return; }
+        if (Math.abs(r.pos - lastP) > 100) { lastP = r.pos; lastMove = now; return; }
+        if (now - lastMove > STALL_MS) advance('stall', 60000);
+      }, 1000);
+    };
+    timer = setTimeout(() => fail('timeout'), 12000);
+    ExtPlayer.exoPlay({slot, url: s.url, visible: !overlap}).then(() => { document.documentElement.classList.add('exo'); exoPushRect(true); }, e => {
+      const msg = String((e && e.message) || e);
+      if (/implemented|noframe|unavailable/i.test(msg)) exoDead = true;
+      fail('exo ' + msg.slice(0, 30));
+    });
+    exoPushRect(true);
+    return;
+  }
 
   el.onerror = () => fail('err' + (el.error ? el.error.code : '?'));
   el.onended = () => {
@@ -1501,7 +1657,7 @@ function showUi() {
   stage.classList.add('ui');
   clearTimeout(uiT);
   uiT = setTimeout(() => {
-    if (!v.paused && !app.classList.contains('pan')) stage.classList.remove('ui');
+    if (!isPaused() && !app.classList.contains('pan')) stage.classList.remove('ui');
   }, 3000);
 }
 
@@ -1585,7 +1741,13 @@ for (const el of vids) {
   el.addEventListener('play', () => { if (el === v) $('pp').textContent = '⏸'; });
   el.addEventListener('pause', () => { if (el === v) { $('pp').textContent = '▶'; showUi(); } });
 }
-$('pp').onclick = () => { if (v.paused) v.play().catch(() => {}); else v.pause(); };
+$('pp').onclick = () => {
+  if (exoOn) {
+    exoPaused = !exoPaused;
+    try { ExtPlayer.exoPause({paused: exoPaused}).catch(() => {}); } catch (e) {}
+    $('pp').textContent = exoPaused ? '▶' : '⏸';
+  } else if (v.paused) v.play().catch(() => {}); else v.pause();
+};
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 $('lb').onclick = () => {
@@ -1658,8 +1820,9 @@ $('lang').onchange = e => {
 };
 
 /* ---------- new player UI ---------- */
-const engName = {auto: 'AUTO', native: 'NATIVE', hls: 'HLS.js'};
+const engName = {auto: 'AUTO', exo: 'ExoPlayer', native: 'NATIVE', hls: 'HLS.js'};
 let eng = localStorage.getItem('eng') || 'auto';
+if (ExtPlayer && localStorage.getItem('eng_v2') !== '1') { eng = 'exo'; localStorage.setItem('eng', 'exo'); localStorage.setItem('eng_v2', '1'); }
 if (!engName[eng]) eng = 'auto';
 let locked = false, sleepT = null, aspI = 0;
 const ASP = [['contain', 'aFit'], ['cover', 'aCrop'], ['fill', 'aStretch']];
@@ -1718,7 +1881,7 @@ function engMenu() {
     const c = channels.get(nowKey);
     if (c) play(c, 0);
   }];
-  openSheet([mk('auto', 'AUTO'), mk('native', 'NATIVE (WebView)'), mk('hls', 'HLS.js')]);
+  openSheet([...(ExtPlayer ? [mk('exo', 'ExoPlayer (Android)')] : []), mk('auto', 'AUTO'), mk('native', 'NATIVE (WebView)'), mk('hls', 'HLS.js')]);
 }
 $('eng').onclick = engMenu;
 
@@ -1734,7 +1897,7 @@ function setSleep(min) {
   clearTimeout(sleepT);
   sleepT = null;
   if (!min) { hud('😴 ' + t('off')); return; }
-  sleepT = setTimeout(() => { v.pause(); setSt(() => t('sleepDone'), 'ok'); }, min * 60000);
+  sleepT = setTimeout(() => { v.pause(); if (exoOn) { exoPaused = true; try { ExtPlayer.exoPause({paused: true}).catch(() => {}); } catch (e) {} } setSt(() => t('sleepDone'), 'ok'); }, min * 60000);
   hud('😴 ' + min + ' ' + t('min'));
 }
 function sleepMenu() {
