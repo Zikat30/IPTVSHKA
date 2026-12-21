@@ -943,7 +943,7 @@ async function openExternal(c) {
 }
 
 let playTok = 0, chkT = null, detT = null, curPl = -1, lastStats = null, curArch = null;
-let rotMin = Number(localStorage.getItem('rot') || 0), rotT = null;
+let rotMin = localStorage.getItem('rot') === null ? 2 : Number(localStorage.getItem('rot')), rotT = null;
 function pickNext(c) {
   const n = c.srcs.length;
   if (n < 2) return -1;
@@ -958,26 +958,41 @@ function pickNext(c) {
   }
   return -1;
 }
-function startRot() {
-  clearInterval(rotT);
-  if (!rotMin || curArch || (ExtPlayer && playerPref !== 'internal')) return;
+let rotNext = 0, rotBase = '';
+function fmtRot(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function paintEng() {
+  const b = $('eng');
+  if (rotBase) b.textContent = rotBase + (rotMin && rotT && !curArch ? ' · ⟳' + fmtRot(rotNext - Date.now()) : '');
+}
+function startRot(reset) {
+  if (!rotMin || (ExtPlayer && playerPref !== 'internal')) {
+    clearInterval(rotT); rotT = null; paintEng();
+    return;
+  }
+  if (reset || !rotNext) rotNext = Date.now() + rotMin * 60000;
+  if (rotT) return;
   rotT = setInterval(() => {
-    if (v.paused || curArch) return;
+    if (!rotMin) { clearInterval(rotT); rotT = null; paintEng(); return; }
+    if (curArch) { rotNext = Date.now() + rotMin * 60000; paintEng(); return; }
+    if (Date.now() < rotNext) { paintEng(); return; }
+    rotNext = Date.now() + rotMin * 60000;
     const c = channels.get(nowKey);
-    if (!c) return;
+    if (!c || v.paused) { paintEng(); return; }
     const idx = pickNext(c);
-    if (idx < 0) return;
-    setSt(() => t('swMan', c.srcs[idx].pl + 1));
+    if (idx < 0) { paintEng(); return; }
     play(c, 0, null, null, idx, false, 'keep', archResume());
-  }, rotMin * 60000);
+  }, 1000);
 }
 function fillRot() {
   const sel = $('rot');
   sel.innerHTML = '';
-  for (const m of [0, 1, 2, 3, 5, 10]) {
+  for (const m of [0, 0.5, 1, 2, 3, 5, 10, 15, 30]) {
     const o = document.createElement('option');
     o.value = m;
-    o.textContent = m ? m + ' ' + t('min') : t('rotOff');
+    o.textContent = !m ? t('rotOff') : m < 1 ? Math.round(m * 60) + ' ' + ({uk:'с',en:'s',de:'s',fr:'s'}[lang] || 's') : m + ' ' + t('min');
     sel.appendChild(o);
   }
   sel.value = String(rotMin);
@@ -1014,7 +1029,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const HOLD_MS = 600, STALL_MS = 12000;
 
 function setEngLabel(m, pl) {
-  $('eng').textContent = (eng === 'auto' ? 'AUTO · ' + m : engName[eng]) + ' · #' + (pl + 1);
+  rotBase = (eng === 'auto' ? 'AUTO · ' + m : engName[eng]) + ' · #' + (pl + 1);
+  paintEng();
 }
 
 function wipe(el, h) {
@@ -1050,7 +1066,7 @@ async function play(c, i, list, errs, first, isRetry, mode, arch) {
     markNow();
     updateNow(c);
     showUi();
-    startRot();
+    startRot(mode !== 'keep');
     if (!keep && ExtPlayer && playerPref !== 'internal') {
       if (await openExternal(c)) return;
     }
@@ -1645,7 +1661,8 @@ function engMenu() {
   const mk = (k, label) => [(eng === k ? '◉ ' : '○ ') + label, () => {
     eng = k;
     localStorage.setItem('eng', k);
-    $('eng').textContent = engName[k];
+    rotBase = engName[k];
+    paintEng();
     const c = channels.get(nowKey);
     if (c) play(c, 0);
   }];
@@ -1740,8 +1757,8 @@ $('back').onclick = () => {
 /* ---------- start ---------- */
 applyLang();
 updateFs();
-$('eng').textContent = engName[eng];
-$('rot').onchange = e => { rotMin = Number(e.target.value); localStorage.setItem('rot', String(rotMin)); startRot(); };
+rotBase = engName[eng]; paintEng();
+$('rot').onchange = e => { rotMin = Number(e.target.value); localStorage.setItem('rot', String(rotMin)); rotNext = 0; startRot(true); };
 $('epgurl').value = epgUserUrl;
 $('epgurl').onchange = e => { epgUserUrl = e.target.value.trim(); localStorage.setItem('epgurl', epgUserUrl); epgMem.clear(); const c = channels.get(nowKey); if (c) epgNow(c); };
 $('arch').value = archMode;
