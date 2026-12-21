@@ -503,8 +503,8 @@ function cuOf(line, hdr) {
   return {type, days, source};
 }
 
-function parse(text, idx) {
-  let meta = null, grp = '', hdr = null;
+function parse(text, idx, base) {
+  let meta = null, grp = '', hdr = null, added = 0;
   for (const line of text.split(/\r?\n/)) {
     const tt = line.trim();
     if (tt.startsWith('#EXTM3U')) {
@@ -531,21 +531,63 @@ function parse(text, idx) {
       if (!c.group && meta.group) c.group = meta.group;
       if (!c.tvgId && meta.tvgId) c.tvgId = meta.tvgId;
       if (!c.tvgName && meta.tvgName) c.tvgName = meta.tvgName;
-      c.srcs.push({url: tt, pl: idx, cu: meta.cu});
+      let u = tt;
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(u) && base) { try { u = new URL(u, base).href; } catch (e) {} }
+      c.srcs.push({url: u, pl: idx, cu: meta.cu});
+      added++;
       meta = null;
       grp = '';
     }
   }
+  return added;
+}
+function addCh(name, url, group, idx) {
+  const k = ckey(name) || norm(name);
+  if (!channels.has(k)) channels.set(k, {key: k, name, logo: '', group: group || '', tvgId: '', tvgName: '', srcs: []});
+  channels.get(k).srcs.push({url, pl: idx, cu: {type: '', days: 0, source: ''}});
+}
+function parseFallback(text, idx, p) {
+  if (/#EXT-X-(STREAM-INF|TARGETDURATION|MEDIA-SEQUENCE|PLAYLIST-TYPE)/.test(text) && p.url) {
+    addCh(p.name, p.url, '', idx);
+    return 1;
+  }
+  let n = 0;
+  for (const line of text.split(/\r?\n/)) {
+    const u = line.trim();
+    if (/^(https?|rtmp|rtsp|udp):\/\//i.test(u)) { n++; addCh((p.name || 'Канал') + ' ' + n, u, p.name, idx); }
+  }
+  return n;
 }
 
-async function fetchText(url) {
+const UAS = ['VLC/3.0.20 LibVLC/3.0.20', 'okhttp/4.12.0', 'Lavf/60.3.100', 'IPTV Smarters Pro', 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'];
+async function fetchPlain(url) {
   const ctl = new AbortController();
   const tm = setTimeout(() => ctl.abort(), 20000);
   try {
     const r = await fetch(url, {signal: ctl.signal});
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    return await r.text();
+    const x = await r.text();
+    if (!x || !x.trim()) throw new Error('empty');
+    return x;
   } finally { clearTimeout(tm); }
+}
+async function fetchText(url) {
+  let last;
+  try { return await fetchPlain(url); } catch (e) { last = e; }
+  const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+  if (H) {
+    for (const ua of UAS) {
+      try {
+        const r = await H.get({url, headers: {'User-Agent': ua, 'Accept': '*/*'}, responseType: 'text', connectTimeout: 15000, readTimeout: 25000});
+        if (r.status >= 200 && r.status < 300) {
+          const d = typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
+          if (d && d.trim()) return d;
+          last = new Error('empty');
+        } else last = new Error('HTTP ' + r.status);
+      } catch (e) { last = e; }
+    }
+  }
+  throw last || new Error('fetch');
 }
 
 let loadT = null, loadTok = 0;
@@ -582,21 +624,24 @@ async function load(opts) {
   const act = activePls();
   if (!act.length) { setSt(() => t('noPl'), 'err'); renderCats(); render(); return; }
   setSt(() => t('loading'));
-  const bad = [];
+  const bad = [], errMsg = {};
   for (let i = 0; i < act.length; i++) {
     const p = act[i];
     try {
       const text = p.type === 'file' ? (localStorage.getItem('plf_' + p.id) || '') : await fetchText(p.url);
       if (tok !== loadTok) return;
       if (!text) throw new Error('empty');
-      parse(text, i);
+      let got = parse(text, i, p.type === 'url' ? p.url : '');
+      if (!got) got = parseFallback(text, i, p);
+      if (!got) throw new Error('no channels');
     } catch (e) {
       if (tok !== loadTok) return;
       bad.push(p.name);
+      errMsg[p.id] = String((e && e.message) || e).slice(0, 40);
     }
   }
   plStat = {};
-  act.forEach((p, i) => { plStat[p.id] = {n: 0, bad: bad.includes(p.name)}; });
+  act.forEach((p, i) => { plStat[p.id] = {n: 0, bad: bad.includes(p.name), err: errMsg[p.id] || ''}; });
   for (const c of channels.values()) for (const sr of c.srcs) { const q = act[sr.pl]; if (q) plStat[q.id].n++; }
   mergeAlt();
   renderPls();
@@ -671,7 +716,7 @@ function plRow(p, num) {
   tx.className = 'ptx';
   const b = document.createElement('b');
   const st = plStat[p.id];
-  b.textContent = (num ? num + '. ' : '') + p.name + (st && num ? (st.bad ? ' · ⚠' : ' · ' + st.n) : '');
+  b.textContent = (num ? num + '. ' : '') + p.name + (st && num ? (st.bad ? ' · ⚠ ' + (st.err || '') : ' · ' + st.n) : '');
   const s = document.createElement('span');
   s.textContent = p.type === 'file' ? t('fileTag') : p.url;
   tx.append(b, s);
