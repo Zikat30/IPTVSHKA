@@ -18,6 +18,7 @@ button{font-family:inherit}
 #stage{position:relative;flex:none;width:100%;aspect-ratio:16/9;max-height:40vh;background:#000;overflow:hidden}
 .vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .vid.off{opacity:0;pointer-events:none}
+video.vid::-webkit-media-controls,video.vid::-webkit-media-controls-start-playback-button{display:none!important}
 #st:not(.err){display:none}
 #st{position:absolute;left:0;right:0;top:56px;padding:4px 14px;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;z-index:2;pointer-events:none;word-break:break-word;transition:opacity .2s}
 #st.ok{color:#9ff0b8}#st.err{color:#ffb4b4}
@@ -163,8 +164,9 @@ button{font-family:inherit}
 <body>
 <div id="app">
   <div id="stage" class="ui">
-    <video id="v" class="vid" autoplay playsinline></video>
-    <video id="v2" class="vid off" autoplay playsinline muted></video>
+    <video id="v" class="vid" autoplay playsinline poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
+    <video id="v2" class="vid off" autoplay playsinline muted poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
+    <canvas id="frz" class="vid" style="display:none;pointer-events:none"></canvas>
     <div id="top">
       <button class="cb" id="back" data-it="tBack">←</button>
       <div id="ttlw"><div id="ttl"></div><div id="ttl2"></div></div>
@@ -1059,7 +1061,7 @@ const blockedPl = new Map();
 let holdUntil = 0, wasPlaying = false, retryN = 0, retryT = null, stallT = null, swTok = 0, pending = null;
 let seamOn = localStorage.getItem('seam') !== '0';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const HOLD_MS = 600, STALL_MS = 12000;
+const HOLD_MS = 250, STALL_MS = 12000;
 
 function setEngLabel(m, pl) {
   rotBase = (eng === 'auto' ? 'AUTO · ' + m : engName[eng]) + ' · #' + (pl + 1);
@@ -1076,7 +1078,23 @@ function wipe(el, h) {
 function dropPending() {
   if (pending) { wipe(pending.el, pending.h); pending = null; }
 }
+const frz = $('frz');
+let frzT = null;
+function freezeOn() {
+  try {
+    const w = v.videoWidth, h = v.videoHeight;
+    if (!w || !h || v.readyState < 2) return;
+    frz.width = w; frz.height = h;
+    frz.style.objectFit = v.style.objectFit || getComputedStyle(v).objectFit;
+    frz.getContext('2d').drawImage(v, 0, 0, w, h);
+    frz.style.display = 'block';
+    clearTimeout(frzT);
+    frzT = setTimeout(freezeOff, 6000);
+  } catch (e) {}
+}
+function freezeOff() { clearTimeout(frzT); frz.style.display = 'none'; }
 function closeStream() {
+  if (wasPlaying) freezeOn();
   clearInterval(stallT);
   clearInterval(detT);
   dropPending();
@@ -1227,6 +1245,7 @@ async function play(c, i, list, errs, first, isRetry, mode, arch) {
     retryN = 0;
     clearTimeout(timer);
     commit();
+    freezeOff();
     setSt(() => c.name + ' · ' + t('pl') + ' ' + (s.pl + 1), 'ok');
     showUi();
 
