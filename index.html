@@ -284,6 +284,10 @@ if(!window.Hls){document.write('<script src="https://cdn.jsdelivr.net/npm/hls.js
 <script>
 const $ = id => document.getElementById(id);
 const norm = s => s.toLowerCase().replace(/\s+/g, ' ').trim();
+const TR = {'і':'и','ї':'и','є':'е','ґ':'г','ё':'е','ъ':'','ы':'и','э':'е'};
+const ckey = s => norm(s).replace(/[\[(][^\])]*[\])]/g, ' ').replace(/[іїєґёъыэ]/g, ch => TR[ch]).replace(/[^a-z0-9а-я]+/g, '');
+const baseKey = s => ckey(s).replace(/(fullhd|fhd|uhd|hevc|h265|1080p|1080|720p|50fps|orig|4k|hd|sd)+$/g, '').replace(/^(ua|ukr)+(?=.{3})/, '');
+let plStat = {};
 const LIMIT = 400;
 const app = $('app'), stage = $('stage'), vids = [$('v'), $('v2')];
 let v = vids[0];
@@ -380,7 +384,7 @@ function safeJSON(s){ try { return JSON.parse(s); } catch(e){ return null; } }
 let channels = new Map();
 let visible = [];
 let gOrder = new Map();
-let favs = new Set(safeJSON(localStorage.getItem('favs')) || []);
+let favs = new Set((safeJSON(localStorage.getItem('favs')) || []).map(k => ckey(k) || k));
 let cat = localStorage.getItem('cat') || 'cats';
 let hls = null;
 let nowKey = null;
@@ -518,7 +522,7 @@ function parse(text, idx) {
       const group = ((tt.match(/(?:group-title|tvg-group|group)\s*=\s*["']([^"']*)["']/i) || [])[1] || grp).trim();
       meta = {name, logo, group, tvgId: attr(tt, 'tvg-id'), tvgName: attr(tt, 'tvg-name'), cu: cuOf(tt, hdr)};
     } else if (tt && !tt.startsWith('#') && meta && meta.name) {
-      const k = norm(meta.name);
+      const k = ckey(meta.name) || norm(meta.name);
       if (!channels.has(k)) channels.set(k, {key: k, name: meta.name, logo: meta.logo, group: meta.group, tvgId: '', tvgName: '', srcs: []});
       const c = channels.get(k);
       if (!c.logo && meta.logo) c.logo = meta.logo;
@@ -544,6 +548,29 @@ async function fetchText(url) {
 
 let loadT = null, loadTok = 0;
 
+function mergeAlt() {
+  const by = new Map();
+  for (const c of channels.values()) {
+    const b = baseKey(c.name);
+    if (b.length < 3) continue;
+    if (!by.has(b)) by.set(b, []);
+    by.get(b).push(c);
+  }
+  for (const grp of by.values()) {
+    if (grp.length < 2) continue;
+    for (const c of grp) {
+      const have = new Set(c.srcs.map(x => x.pl));
+      for (const o of grp) {
+        if (o === c) continue;
+        for (const sr of o.srcs) {
+          if (have.has(sr.pl)) continue;
+          have.add(sr.pl);
+          c.srcs.push(Object.assign({}, sr, {alt: true}));
+        }
+      }
+    }
+  }
+}
 async function load(opts) {
   clearTimeout(loadT);
   const tok = ++loadTok;
@@ -566,6 +593,11 @@ async function load(opts) {
       bad.push(p.name);
     }
   }
+  plStat = {};
+  act.forEach((p, i) => { plStat[p.id] = {n: 0, bad: bad.includes(p.name)}; });
+  for (const c of channels.values()) for (const sr of c.srcs) { const q = act[sr.pl]; if (q) plStat[q.id].n++; }
+  mergeAlt();
+  renderPls();
   const n = channels.size;
   if (bad.length) setSt(() => t('bad', bad.join(', '), n), 'err');
   else setSt(() => t('done', n), 'ok');
@@ -636,7 +668,8 @@ function plRow(p, num) {
   const tx = document.createElement('div');
   tx.className = 'ptx';
   const b = document.createElement('b');
-  b.textContent = (num ? num + '. ' : '') + p.name;
+  const st = plStat[p.id];
+  b.textContent = (num ? num + '. ' : '') + p.name + (st && num ? (st.bad ? ' · ⚠' : ' · ' + st.n) : '');
   const s = document.createElement('span');
   s.textContent = p.type === 'file' ? t('fileTag') : p.url;
   tx.append(b, s);
@@ -982,7 +1015,7 @@ function startRot(reset) {
     const c = channels.get(nowKey);
     if (!c || v.paused) { paintEng(); return; }
     const idx = pickNext(c);
-    if (idx < 0) { paintEng(); return; }
+    if (idx < 0) { toast(c.srcs.length < 2 ? 'Цього каналу немає в інших плейлистах' : 'Інші плейлисти тимчасово недоступні'); paintEng(); return; }
     play(c, 0, null, null, idx, false, 'keep', archResume());
   }, 1000);
 }
