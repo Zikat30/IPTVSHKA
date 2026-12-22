@@ -526,7 +526,13 @@ jobs:
               s.p.setPlayWhenReady(true);
             }
 
-            private void startOn(final int i, final String url, boolean hls) {
+            private ExoPlayer buildPlayer(DefaultMediaSourceFactory msf, DefaultLoadControl lc, boolean ffm) {
+              DefaultRenderersFactory rf = new DefaultRenderersFactory(getContext()).setEnableDecoderFallback(true);
+              if (ffm) rf = rf.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
+              return new ExoPlayer.Builder(getContext(), rf).setMediaSourceFactory(msf).setLoadControl(lc).build();
+            }
+
+            private void startOn(final int i, final String url, boolean hls, boolean ffm) {
               final Slot s = slots[i];
               releasePlayer(i);
               s.vw = 0;
@@ -542,8 +548,13 @@ jobs:
                   .setReadTimeoutMs(12000);
               DefaultMediaSourceFactory msf = new DefaultMediaSourceFactory(getContext()).setDataSourceFactory(dsf);
               DefaultLoadControl lc = new DefaultLoadControl.Builder().setBufferDurationsMs(8000, 30000, 1000, 2000).build();
-              DefaultRenderersFactory rf = new DefaultRenderersFactory(getContext()).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
-              final ExoPlayer p = new ExoPlayer.Builder(getContext(), rf).setMediaSourceFactory(msf).setLoadControl(lc).build();
+              ExoPlayer built;
+              try {
+                built = buildPlayer(msf, lc, ffm);
+              } catch (Throwable t) {
+                built = buildPlayer(msf, lc, false);
+              }
+              final ExoPlayer p = built;
               s.p = p;
               p.setVideoTextureView(s.tv);
               p.addListener(new Player.Listener() {
@@ -615,6 +626,7 @@ jobs:
               final String url = call.getString("url");
               final boolean visible = call.getBoolean("visible", true);
               final boolean hls = call.getBoolean("hls", false);
+              final boolean ffm = call.getBoolean("ffmpeg", false);
               String ua = call.getString("ua");
               if (ua != null && !ua.isEmpty()) exoUa = ua;
               if (url == null || url.isEmpty()) { call.reject("no url"); return; }
@@ -627,7 +639,7 @@ jobs:
                     Slot s = slots[slot];
                     if (!visible) s.tv.setAlpha(0.01f);
                     else s.tv.setAlpha(1f);
-                    startOn(slot, url, hls);
+                    startOn(slot, url, hls, ffm);
                     s.p.setVolume(visible ? 1f : 0f);
                     call.resolve();
                   } catch (Throwable e) {
