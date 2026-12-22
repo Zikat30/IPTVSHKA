@@ -19,7 +19,7 @@ button{font-family:inherit}
 .vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .vid.off{opacity:0;pointer-events:none}
 html.exo,html.exo body,html.exo #app{background:transparent!important}
-html.exo #stage{background:transparent}
+html.exo #stage,html.exo #app.fs,html.exo #app.fs #stage{background:transparent!important}
 video.vid::-webkit-media-controls,video.vid::-webkit-media-controls-start-playback-button{display:none!important}
 #st:not(.err){display:none}
 #st{position:absolute;left:0;right:0;top:56px;padding:4px 14px;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;z-index:2;pointer-events:none;word-break:break-word;transition:opacity .2s}
@@ -1133,7 +1133,7 @@ function dropPending() {
     pending = null;
   }
 }
-let exoUsed = false, exoOn = false, exoSlot = 0, exoCb = null, exoPaused = false, exoDead = false, exoKeep = false, exoRectKey = '';
+let noAudio = '', exoUsed = false, exoOn = false, exoSlot = 0, exoCb = null, exoPaused = false, exoDead = false, exoKeep = false, exoRectKey = '';
 const isPaused = () => exoOn ? exoPaused : v.paused;
 try { if (ExtPlayer && ExtPlayer.addListener) ExtPlayer.addListener('exo', ev => { if (exoCb) exoCb(ev); }); } catch (e) {}
 function exoKill(restore) {
@@ -1148,12 +1148,13 @@ function exoPushRect(force) {
   const r = stage.getBoundingClientRect();
   const d = window.devicePixelRatio || 1;
   const o = {x: Math.round(r.left * d), y: Math.round(r.top * d), w: Math.round(r.width * d), h: Math.round(r.height * d), mode: aspI};
-  const key = [o.x, o.y, o.w, o.h, o.mode].join();
+  const key = [o.x, o.y, o.w, o.h, o.mode, window.innerWidth, window.innerHeight].join();
   if (!force && key === exoRectKey) return;
   exoRectKey = key;
   ExtPlayer.exoRect(o).catch(() => {});
 }
 setInterval(() => exoPushRect(false), 250);
+setInterval(() => exoPushRect(true), 1500);
 const frz = $('frz');
 let frzT = null;
 function freezeOn() {
@@ -1313,6 +1314,7 @@ async function play(c, i, list, errs, first, isRetry, mode, arch) {
     if (overlap) pending = {exo: slot};
     exoCb = ev => {
       if (ev.slot !== slot || over || abort()) return;
+      if (ev.ev === 'noaudio') { if (started) toast('Звук не підтримується: ' + (ev.msg || '?')); noAudio = ev.msg || '?'; return; }
       if (ev.ev === 'error') { fail('exo ' + (ev.msg || '')); return; }
       if (ev.ev === 'ended') {
         if (!started) return;
@@ -1769,6 +1771,8 @@ function updateFs() {
   if (on && !ovStack.includes('fs')) pushOv('fs');
   if (!on) { app.classList.remove('pan'); dropOv('fs'); }
   showUi();
+  setTimeout(() => exoPushRect(true), 120);
+  setTimeout(() => exoPushRect(true), 600);
 }
 const onMq = () => { fsSuppress = false; updateFs(); };
 if (mq.addEventListener) mq.addEventListener('change', onMq); else mq.addListener(onMq);
