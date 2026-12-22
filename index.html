@@ -1133,6 +1133,7 @@ function dropPending() {
     pending = null;
   }
 }
+try { if (localStorage.getItem('ffm_try')) { localStorage.setItem('ffm_off', '1'); localStorage.removeItem('ffm_try'); setTimeout(() => toast('FFmpeg вимкнено після збою'), 3000); } } catch (e) {}
 let noAudio = '', exoUsed = false, exoOn = false, exoSlot = 0, exoCb = null, exoPaused = false, exoDead = false, exoKeep = false, exoRectKey = '';
 const isPaused = () => exoOn ? exoPaused : v.paused;
 try { if (ExtPlayer && ExtPlayer.addListener) ExtPlayer.addListener('exo', ev => { if (exoCb) exoCb(ev); }); } catch (e) {}
@@ -1309,12 +1310,26 @@ async function play(c, i, list, errs, first, isRetry, mode, arch) {
   const fail = why => advance(why, started ? 60000 : 0);
 
   if (m === 'exo') {
+    let ffmTried = false;
     const slot = overlap && exoOn ? 1 - exoSlot : exoSlot;
     exoUsed = true;
     if (overlap) pending = {exo: slot};
     exoCb = ev => {
       if (ev.slot !== slot || over || abort()) return;
-      if (ev.ev === 'noaudio') { if (started) toast('Звук не підтримується: ' + (ev.msg || '?')); noAudio = ev.msg || '?'; return; }
+      if (ev.ev === 'noaudio') {
+        noAudio = ev.msg || '?';
+        let off = '1'; try { off = localStorage.getItem('ffm_off'); } catch (e) {}
+        if (!ffmTried && off !== '1') {
+          ffmTried = true;
+          try { localStorage.setItem('ffm_try', String(Date.now())); } catch (e) {}
+          setTimeout(() => { try { localStorage.removeItem('ffm_try'); } catch (e) {} }, 12000);
+          toast('Звук: пробую FFmpeg…');
+          ExtPlayer.exoPlay({slot, url: s.url, visible: !overlap, ffmpeg: true}).catch(() => {});
+          return;
+        }
+        if (started) toast('Звук не підтримується: ' + (ev.msg || '?'));
+        return;
+      }
       if (ev.ev === 'error') { fail('exo ' + (ev.msg || '')); return; }
       if (ev.ev === 'ended') {
         if (!started) return;
