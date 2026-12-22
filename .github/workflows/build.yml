@@ -802,6 +802,43 @@ jobs:
               });
             }
 
+            @PluginMethod
+            public void exoInfo(final PluginCall call) {
+              final int slot = call.getInt("slot", 0);
+              getActivity().runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                  JSObject r = new JSObject();
+                  StringBuilder sb = new StringBuilder();
+                  try {
+                    Slot s = exoHost == null ? null : slots[slot];
+                    if (s == null || s.p == null) {
+                      sb.append("no player");
+                    } else {
+                      sb.append("vol=").append(s.p.getVolume()).append(" state=").append(s.p.getPlaybackState());
+                      Tracks ts = s.p.getCurrentTracks();
+                      for (Tracks.Group g : ts.getGroups()) {
+                        for (int k = 0; k < g.length; k++) {
+                          androidx.media3.common.Format f = g.getTrackFormat(k);
+                          String kind = g.getType() == C.TRACK_TYPE_AUDIO ? "A" : (g.getType() == C.TRACK_TYPE_VIDEO ? "V" : "T");
+                          sb.append("\n").append(kind).append(": ").append(f.sampleMimeType)
+                            .append(" codecs=").append(f.codecs)
+                            .append(" ch=").append(f.channelCount)
+                            .append(" sr=").append(f.sampleRate)
+                            .append(" sup=").append(g.getTrackSupport(k))
+                            .append(" sel=").append(g.isTrackSelected(k));
+                        }
+                      }
+                    }
+                  } catch (Throwable e) {
+                    sb.append("err ").append(e);
+                  }
+                  r.put("info", sb.toString());
+                  call.resolve(r);
+                }
+              });
+            }
+
             @Override
             protected void handleOnDestroy() {
               try {
