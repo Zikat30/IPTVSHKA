@@ -542,7 +542,7 @@ jobs:
                   .setReadTimeoutMs(12000);
               DefaultMediaSourceFactory msf = new DefaultMediaSourceFactory(getContext()).setDataSourceFactory(dsf);
               DefaultLoadControl lc = new DefaultLoadControl.Builder().setBufferDurationsMs(8000, 30000, 1000, 2000).build();
-              DefaultRenderersFactory rf = new DefaultRenderersFactory(getContext()).setEnableDecoderFallback(true);
+              DefaultRenderersFactory rf = new DefaultRenderersFactory(getContext()).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
               final ExoPlayer p = new ExoPlayer.Builder(getContext(), rf).setMediaSourceFactory(msf).setLoadControl(lc).build();
               s.p = p;
               p.setVideoTextureView(s.tv);
@@ -863,7 +863,7 @@ jobs:
             }
           }
           EOF
-          sed -i '/^dependencies {/a\    implementation "androidx.media3:media3-exoplayer:1.3.1"\n    implementation "androidx.media3:media3-exoplayer-hls:1.3.1"' android/app/build.gradle
+          sed -i '/^dependencies {/a\    implementation "androidx.media3:media3-exoplayer:1.3.1"\n    implementation "androidx.media3:media3-exoplayer-hls:1.3.1"\n    implementation "org.jellyfin.media3:media3-ffmpeg-decoder:1.3.1+1"' android/app/build.gradle
           sed -i 's|<application|<queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="http" android:mimeType="video/*"/></intent><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https" android:mimeType="video/*"/></intent></queries><application|' android/app/src/main/AndroidManifest.xml
           sed -i 's|<activity|<activity android:supportsPictureInPicture="true"|' android/app/src/main/AndroidManifest.xml
 
