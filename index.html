@@ -1946,8 +1946,26 @@ async function streamDiag() {
   const s = c.srcs.find(x => x.pl === curPl) || c.srcs[0];
   let out = c.name + '\npl=' + (s.pl + 1) + ' eng=' + eng + '\nvideo=' + v.videoWidth + 'x' + v.videoHeight + ' dur=' + v.duration + '\nstats=' + JSON.stringify(lastStats) + '\n' + s.url.replace(/(token|key|pass\w*)=[^&]+/ig, '$1=***') + '\n---\n';
   d.textContent = out + '...';
-  try { out += (await fetchText(s.url)).split(/\r?\n/).slice(0, 14).map(l => l.slice(0, 160)).join('\n'); }
-  catch (e) { out += String(e); }
+  const mask = x => x.replace(/(token|key|pass\w*)=[^&\s]+/ig, '$1=***');
+  if (exoOn && ExtPlayer) {
+    try { const r = await ExtPlayer.exoInfo({slot: exoSlot}); out += 'exo: ' + (r && r.info) + '\n---\n'; } catch (e) { out += 'exo info: ' + e + '\n---\n'; }
+  }
+  try {
+    const txt = await fetchText(s.url);
+    const lines = txt.split(/\r?\n/);
+    out += lines.slice(0, 14).map(l => mask(l.slice(0, 160))).join('\n');
+    const vi = lines.findIndex(l => l.startsWith('#EXT-X-STREAM-INF'));
+    if (vi >= 0) {
+      const rel = lines.slice(vi + 1).find(l => l.trim() && !l.startsWith('#'));
+      if (rel) {
+        try {
+          const u2 = new URL(rel.trim(), s.url).href;
+          const t2 = await fetchText(u2);
+          out += '\n--- variant ---\n' + t2.split(/\r?\n/).slice(0, 12).map(l => mask(l.slice(0, 160))).join('\n');
+        } catch (e) { out += '\n--- variant: ' + e; }
+      }
+    }
+  } catch (e) { out += String(e); }
   d.textContent = out;
 }
 $('diag2').onclick = streamDiag;
