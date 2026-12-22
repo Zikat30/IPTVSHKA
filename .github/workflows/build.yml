@@ -95,13 +95,16 @@ jobs:
           import android.view.ViewGroup;
           import android.widget.FrameLayout;
           import android.graphics.Bitmap;
+          import androidx.media3.common.C;
           import androidx.media3.common.MediaItem;
+          import androidx.media3.common.Tracks;
           import androidx.media3.common.MimeTypes;
           import androidx.media3.common.PlaybackException;
           import androidx.media3.common.Player;
           import androidx.media3.common.VideoSize;
           import androidx.media3.datasource.DefaultHttpDataSource;
           import androidx.media3.exoplayer.DefaultLoadControl;
+          import androidx.media3.exoplayer.DefaultRenderersFactory;
           import androidx.media3.exoplayer.ExoPlayer;
           import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
           import androidx.media3.exoplayer.source.UnrecognizedInputFormatException;
@@ -539,7 +542,8 @@ jobs:
                   .setReadTimeoutMs(12000);
               DefaultMediaSourceFactory msf = new DefaultMediaSourceFactory(getContext()).setDataSourceFactory(dsf);
               DefaultLoadControl lc = new DefaultLoadControl.Builder().setBufferDurationsMs(8000, 30000, 1000, 2000).build();
-              final ExoPlayer p = new ExoPlayer.Builder(getContext()).setMediaSourceFactory(msf).setLoadControl(lc).build();
+              DefaultRenderersFactory rf = new DefaultRenderersFactory(getContext()).setEnableDecoderFallback(true);
+              final ExoPlayer p = new ExoPlayer.Builder(getContext(), rf).setMediaSourceFactory(msf).setLoadControl(lc).build();
               s.p = p;
               p.setVideoTextureView(s.tv);
               p.addListener(new Player.Listener() {
@@ -569,6 +573,17 @@ jobs:
                       }
                     }
                   }, 1200);
+                }
+
+                @Override
+                public void onTracksChanged(Tracks tracks) {
+                  if (s.p != p) return;
+                  for (Tracks.Group g : tracks.getGroups()) {
+                    if (g.getType() == C.TRACK_TYPE_AUDIO && g.length > 0 && !g.isSupported()) {
+                      String mime = g.getTrackFormat(0).sampleMimeType;
+                      emit(i, "noaudio", mime == null ? "?" : mime);
+                    }
+                  }
                 }
 
                 @Override
